@@ -87,8 +87,7 @@
     <None Include="framework\layer_apis.py">
       <Filter>Framework</Filter>
     </None>
-    <None Include="openxr-api-layer.json" />
-    <None Include="openxr-api-layer-32.json" />
+    <None Include="OpenXR-RecenterOverride.json" />
     <None Include="packages.config" />
     <None Include="module.def" />
   </ItemGroup>
