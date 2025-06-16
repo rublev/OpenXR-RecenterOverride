@@ -82,12 +82,21 @@ namespace openxr_api_layer {
             Log(fmt::format("Application: {}\n", createInfo->applicationInfo.applicationName));
 
             // Here there can be rules to disable the API layer entirely (based on applicationName for example).
-            // m_bypassApiLayer = ...
+            GetConfig()->Init(createInfo->applicationInfo.applicationName);
+            bool enabled {false}; 
+            GetConfig()->GetBool(Cfg::Enabled, enabled);
+            m_bypassApiLayer = !enabled;
 
             if (m_bypassApiLayer) {
                 Log(fmt::format("{} layer will be bypassed\n", LayerName));
                 return XR_SUCCESS;
             }
+
+            
+
+            m_Keyboard = std::make_unique<inputs::InputHandler>(
+                inputs::InputHandler(createInfo->applicationInfo.applicationName, &m_State));
+            m_Keyboard->Init();
 
             for (uint32_t i = 0; i < createInfo->enabledApiLayerCount; i++) {
                 TraceLoggingWrite(
@@ -151,6 +160,69 @@ namespace openxr_api_layer {
 
             return result;
         }
+        
+    XrResult xrLocateViews(XrSession session,
+                               const XrViewLocateInfo* viewLocateInfo,
+                               XrViewState* viewState,
+                               uint32_t viewCapacityInput,
+                               uint32_t* viewCountOutput,
+                               XrView* views) override {
+            if (viewLocateInfo->type != XR_TYPE_VIEW_LOCATE_INFO) {
+                return XR_ERROR_VALIDATION_FAILURE;
+            }
+
+            DebugLog("xrLocateViews(%u): %u\n", viewLocateInfo->displayTime, viewLocateInfo->space);
+            TraceLoggingWrite(g_traceProvider,
+                              "xrLocateViews",
+                              TLPArg(session, "Session"),
+                              TLArg(xr::ToCString(viewLocateInfo->viewConfigurationType), "ViewConfigurationType"),
+                              TLArg(viewLocateInfo->displayTime, "DisplayTime"),
+                              TLPArg(viewLocateInfo->space, "Space"),
+                              TLArg(viewCapacityInput, "ViewCapacityInput"));
+            if (const graphics::ICompositionFramework* composition =
+                    m_compositionFrameworkFactory->getCompositionFramework(session)) {
+                if (const SessionData* sessionData = composition->getSessionData<SessionData>();
+                    sessionData && m_EyeOffsets.empty()) {
+                    // determine eye poses
+                    const XrViewLocateInfo offsetViewLocateInfo{viewLocateInfo->type,
+                                                                nullptr,
+                                                                viewLocateInfo->viewConfigurationType,
+                                                                viewLocateInfo->displayTime,
+                                                                sessionData->viewSpace};
+
+                    if (XR_SUCCEEDED(OpenXrApi::xrLocateViews(
+                            session, &offsetViewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views))) {
+                        for (uint32_t i = 0; i < *viewCountOutput; i++) {
+                            m_EyeOffsets.push_back(views[i]);
+                        }
+                    }
+                }
+            }
+
+            const XrResult result =
+                OpenXrApi::xrLocateViews(session, viewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views);
+            TraceLoggingWrite(g_traceProvider, "xrLocateViews", TLArg(viewState->viewStateFlags, "ViewStateFlags"));
+            if (m_State.m_OverrideActive) {
+
+                m_OriginalEyePose.clear();
+                for (uint32_t i = 0; i < *viewCountOutput; i++) {
+                    m_OriginalEyePose.push_back(views[i].pose);
+                }
+
+                XrPosef targetPose{Pose::Identity()};
+                for (uint32_t i = 0; i < *viewCountOutput; i++) {
+                    // apply manipulation
+                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, targetPose);
+
+                    TraceLoggingWrite(g_traceProvider,
+                                      "xrLocateViews",
+                                      TLArg(i, "Index"),
+                                      TLArg(xr::ToString(views[i].pose).c_str(), "PoseAfter"));
+                }
+                return result;
+            }
+            return result;
+        }
 
         // https://www.khronos.org/registry/OpenXR/specs/1.0/html/xrspec.html#xrEndFrame
         XrResult xrEndFrame(XrSession session, const XrFrameEndInfo* frameEndInfo) override {
@@ -170,6 +242,42 @@ namespace openxr_api_layer {
             XrCompositionLayerQuad overlay{XR_TYPE_COMPOSITION_LAYER_QUAD};
             XrCompositionLayerQuad cursor{XR_TYPE_COMPOSITION_LAYER_QUAD};
             bool needBlockApplicationInput = false;
+
+            std::vector<const XrCompositionLayerBaseHeader*> resetLayers{};
+            std::vector<XrCompositionLayerProjection*> resetProjectionLayers{};
+            std::vector<std::vector<XrCompositionLayerProjectionView>*> resetViews{};
+            
+            for (auto layer : layers) {
+                XrCompositionLayerBaseHeader* resetBaseHeader{nullptr};
+                if (m_State.m_OverrideActive && XR_TYPE_COMPOSITION_LAYER_PROJECTION == layer->type) {
+                    auto* projectionLayer = reinterpret_cast<const XrCompositionLayerProjection*>(layer);
+
+                    auto projectionViews = new std::vector<XrCompositionLayerProjectionView>{};
+                    resetViews.push_back(projectionViews);
+                    projectionViews->resize(projectionLayer->viewCount);
+                    memcpy(projectionViews->data(),
+                           projectionLayer->views,
+                           projectionLayer->viewCount * sizeof(XrCompositionLayerProjectionView));
+
+                    for (uint32_t j = 0; j < projectionLayer->viewCount; j++) {
+                        (*projectionViews)[j].pose = m_OriginalEyePose[j];
+                    }
+                    // create layer with reset view poses
+                    const auto resetProjectionLayer = new XrCompositionLayerProjection{projectionLayer->type,
+                                                                                       projectionLayer->next,
+                                                                                       projectionLayer->layerFlags,
+                                                                                       projectionLayer->space,
+                                                                                       projectionLayer->viewCount,
+                                                                                       projectionViews->data()};
+                    resetProjectionLayers.push_back(resetProjectionLayer);
+                    resetBaseHeader = reinterpret_cast<XrCompositionLayerBaseHeader*>(resetProjectionLayer);
+                }
+                if (resetBaseHeader) {
+                    resetLayers.push_back(resetBaseHeader);
+                } else {
+                    resetLayers.push_back(layer);
+                }
+            }
 
             // Handle the overlay.
             graphics::ICompositionFramework* composition =
@@ -211,7 +319,7 @@ namespace openxr_api_layer {
                         ComPtr<ID3D11RenderTargetView> rtv;
                         D3D11_RENDER_TARGET_VIEW_DESC rtvDesc{};
                         rtvDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
-                        rtvDesc.Format = (DXGI_FORMAT)swapchainInfo.format;
+                        rtvDesc.Format = static_cast<DXGI_FORMAT>(swapchainInfo.format);
                         rtvDesc.Texture2D.MipSlice = D3D11CalcSubresource(0, 0, 1);
                         CHECK_HRCMD(device->CreateRenderTargetView(surface, &rtvDesc, rtv.ReleaseAndGetAddressOf()));
 
@@ -257,7 +365,7 @@ namespace openxr_api_layer {
                     overlay.size.height = 0.6f;
 
                     // Append our overlay quad layer.
-                    layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&overlay));
+                    resetLayers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&overlay));
 
                     // Handle the cursor.
                     XrPosef aimPose;
@@ -290,7 +398,7 @@ namespace openxr_api_layer {
                             cursor.pose.orientation = overlay.pose.orientation;
 #endif
                             cursor.space = overlay.space;
-                            layers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&cursor));
+                            resetLayers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(&cursor));
 
                             // Block the application from receiving inputs.
                             needBlockApplicationInput = true;
@@ -323,15 +431,33 @@ namespace openxr_api_layer {
                         }
                     }
                 }
-
-                chainFrameEndInfo.layers = layers.data();
-                chainFrameEndInfo.layerCount = (uint32_t)layers.size();
+                
             }
+
+            // Handle keyboard input
+            m_Keyboard->HandleKeyboardInput(frameEndInfo->displayTime);
 
             // Make sure we never leave application inputs blocked for no reason.
             inputs->blockApplicationInput(needBlockApplicationInput);
 
-            return OpenXrApi::xrEndFrame(session, &chainFrameEndInfo);
+            XrFrameEndInfo resetFrameEndInfo{chainFrameEndInfo.type,
+                                             chainFrameEndInfo.next,
+                                             chainFrameEndInfo.displayTime,
+                                             chainFrameEndInfo.environmentBlendMode,
+                                             static_cast<uint32_t>(resetLayers.size()),
+                                             resetLayers.data()};
+
+            const XrResult result = OpenXrApi::xrEndFrame(session, &resetFrameEndInfo);
+
+             // clean up memory
+            for (auto projection : resetProjectionLayers) {
+                delete projection;
+            }
+            for (auto views : resetViews) {
+                delete views;
+            }
+
+            return result;
         }
 
       private:
@@ -403,7 +529,7 @@ namespace openxr_api_layer {
 
             XrSpace viewSpace{XR_NULL_HANDLE};
             std::shared_ptr<graphics::ISwapchain> overlaySwapchain;
-            bool overlayVisible{true};
+            bool overlayVisible{false};
             std::shared_ptr<graphics::ISwapchain> cursorSwapchain;
             bool wasTriggeredPressed{false};
             bool wasOptionButtonPressed{false};
@@ -415,6 +541,11 @@ namespace openxr_api_layer {
         };
 
         bool m_bypassApiLayer{false};
+
+        inputs::OverrideState m_State;
+        std::vector<XrView> m_EyeOffsets{};
+        std::vector<XrPosef> m_OriginalEyePose;
+        std::unique_ptr<inputs::InputHandler> m_Keyboard{};
 
         std::shared_ptr<graphics::ICompositionFrameworkFactory> m_compositionFrameworkFactory;
         std::shared_ptr<inputs::IInputFrameworkFactory> m_inputFrameworkFactory;

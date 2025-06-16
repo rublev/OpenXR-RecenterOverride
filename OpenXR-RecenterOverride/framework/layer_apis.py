@@ -2,6 +2,7 @@
 override_functions = [
     "xrGetSystem",
     "xrEndFrame",
+    "xrLocateViews"
 ]
 
 # The list of OpenXR functions our layer will use from the runtime.

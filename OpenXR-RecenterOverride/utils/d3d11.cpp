@@ -177,7 +177,7 @@ namespace {
             wil::unique_handle eventHandle;
             CHECK_HRCMD(m_context->Signal(m_fence.Get(), value));
             m_context->Flush();
-            *eventHandle.put() = CreateEventEx(nullptr, L"D3D Fence", 0, EVENT_ALL_ACCESS);
+            *eventHandle.put() = CreateEventEx(nullptr, "D3D Fence", 0, EVENT_ALL_ACCESS);
             CHECK_HRCMD(m_fence->SetEventOnCompletion(value, eventHandle.get()));
             WaitForSingleObject(eventHandle.get(), INFINITE);
             ResetEvent(eventHandle.get());

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "general.h"
+#include "config.h"
 
 namespace openxr_api_layer::utils::inputs {
 
@@ -86,5 +87,49 @@ namespace openxr_api_layer::utils::inputs {
                                                                         XrInstance instance,
                                                                         PFN_xrGetInstanceProcAddr xrGetInstanceProcAddr,
                                                                         InputMethod methods);
+
+    struct OverrideState {
+        bool m_OverrideActive{false};
+        bool m_OverlayEnabled{true};
+        bool m_OverlayActive{false};
+        // TODO: initialize
+        XrPosef m_StageToLocal{xr::math::Pose::Identity()};
+        XrPosef m_TargetPos{xr::math::Pose::Identity()};
+    };
+
+    class KeyboardInput {
+      public:
+        bool Init();
+        bool GetKeyState(Cfg key, bool& isRepeat);
+
+      private:
+        bool UpdateKeyState(const std::set<int>& vkKeySet, const std::set<int>& vkExclusionSet, bool& isRepeat);
+
+        std::map<Cfg, std::pair<std::set<int>, std::set<int>>> m_ShortCuts;
+        std::map<std::set<int>, std::pair<bool, std::chrono::steady_clock::time_point>> m_KeyStates;
+        const std::chrono::milliseconds m_KeyRepeatDelay = 300ms;
+    };
+
+    class InputHandler {
+      private:
+        enum class Direction { Fwd, Back, Up, Down, Left, Right, RotRight, RotLeft };
+
+      public:
+        explicit InputHandler(const std::string& application, OverrideState* state) : m_Application(application), m_State(state){};
+        bool Init();
+        void HandleKeyboardInput(XrTime time);
+        void ToggleActive(XrTime time) const;
+        void ToggleOverlay() const;
+        void ChangePos(Direction dir) const;
+        void ReloadConfig() const;
+        void SaveConfig(XrTime time, bool forApp) const;
+
+         
+
+      private:
+        std::string m_Application;
+        OverrideState* m_State;
+        KeyboardInput m_Input;
+    };
 
 } // namespace openxr_api_layer::utils::inputs

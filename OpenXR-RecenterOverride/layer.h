@@ -8,6 +8,7 @@
 
 namespace openxr_api_layer {
 
+    const std::string LayerPrettyName = "OpenXR-RecenterOverride";
     const std::string LayerName = LAYER_NAME;
     const std::string VersionString = "Unreleased (0.0.0)";
 

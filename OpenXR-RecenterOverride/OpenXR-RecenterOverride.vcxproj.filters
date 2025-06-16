@@ -44,6 +44,9 @@
     <ClInclude Include="utils\inputs.h">
       <Filter>Utilities</Filter>
     </ClInclude>
+    <ClInclude Include="utils\config.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -77,6 +80,9 @@
       <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="utils\general.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
+    <ClCompile Include="utils\config.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
   </ItemGroup>

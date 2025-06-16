@@ -23,12 +23,15 @@
 #include <string>
 #include <memory>
 #include <optional>
+#include <map>
+#include <set>
 
 using namespace std::chrono_literals;
 
 // Windows header files.
 #define WIN32_LEAN_AND_MEAN             // Exclude rarely-used stuff from Windows headers
 #include <windows.h>
+#include <io.h>
 #include <unknwn.h>
 #include <wrl.h>
 #include <wil/resource.h>
