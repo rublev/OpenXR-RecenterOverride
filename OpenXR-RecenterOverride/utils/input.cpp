@@ -1119,6 +1119,7 @@ namespace openxr_api_layer::utils::inputs {
     bool KeyboardInput::Init() {
         bool success = true;
         const std::set<Cfg> activities{Cfg::KeyActivate,
+                                       Cfg::KeyCapture,
                                        Cfg::KeyForward,
                                        Cfg::KeyBack,
                                        Cfg::KeyUp,
@@ -1155,7 +1156,10 @@ namespace openxr_api_layer::utils::inputs {
     void InputHandler::HandleKeyboardInput(const XrTime time) {
         bool isRepeat{false};
         if (m_Input.GetKeyState(Cfg::KeyActivate, isRepeat) && !isRepeat) {
-            ToggleActive(time);
+            ToggleActive();
+        }
+        if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
+            CaptureHmdPos();
         }
         if (m_Input.GetKeyState(Cfg::KeyForward, isRepeat)) {
             ChangePos(Direction::Fwd);
@@ -1199,8 +1203,12 @@ namespace openxr_api_layer::utils::inputs {
         return m_Input.Init();
     }
 
-    void InputHandler::ToggleActive(XrTime time) const {
+    void InputHandler::ToggleActive() const {
         m_State->m_OverrideActive = !m_State->m_OverrideActive;
+    }
+
+    void InputHandler::CaptureHmdPos() const {
+        m_State->m_CaptureHmdPos = true;
     }
 
     void InputHandler::ToggleOverlay() const {

@@ -83,7 +83,7 @@ namespace openxr_api_layer {
 
             // Here there can be rules to disable the API layer entirely (based on applicationName for example).
             GetConfig()->Init(createInfo->applicationInfo.applicationName);
-            bool enabled {false}; 
+            bool enabled{false};
             GetConfig()->GetBool(Cfg::Enabled, enabled);
             m_bypassApiLayer = !enabled;
 
@@ -91,8 +91,6 @@ namespace openxr_api_layer {
                 Log(fmt::format("{} layer will be bypassed\n", LayerName));
                 return XR_SUCCESS;
             }
-
-            
 
             m_Keyboard = std::make_unique<inputs::InputHandler>(
                 inputs::InputHandler(createInfo->applicationInfo.applicationName, &m_State));
@@ -160,8 +158,94 @@ namespace openxr_api_layer {
 
             return result;
         }
-        
-    XrResult xrLocateViews(XrSession session,
+
+        XrResult xrCreateSession(XrInstance instance,
+                                 const XrSessionCreateInfo* createInfo,
+                                 XrSession* session) override {
+            Log("xrCreateSession\n");
+            if (createInfo->type != XR_TYPE_SESSION_CREATE_INFO) {
+                return XR_ERROR_VALIDATION_FAILURE;
+            }
+
+            TraceLoggingWrite(g_traceProvider,
+                              "xrCreateSession",
+                              TLPArg(instance, "Instance"),
+                              TLArg((int)createInfo->systemId, "SystemId"),
+                              TLArg(createInfo->createFlags, "CreateFlags"));
+            const XrResult result = OpenXrApi::xrCreateSession(instance, createInfo, session);
+            if (XR_SUCCEEDED(result)) {
+                // create view space
+                constexpr XrReferenceSpaceCreateInfo viewSpaceCreateInfo{
+                    XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_VIEW, Pose::Identity()};
+                if (const XrResult viewResult = xrCreateReferenceSpace(*session, &viewSpaceCreateInfo, &m_ViewSpace);
+                    XR_FAILED(viewResult)) {
+                    ErrorLog(
+                        "%s: unable to create reference view space: %s\n", __FUNCTION__, xr::ToCString(viewResult));
+                }
+
+                // create reference space.
+                constexpr XrReferenceSpaceCreateInfo referenceSpaceCreateInfo{
+                    XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_LOCAL, Pose::Identity()};
+                if (const XrResult refResult =
+                        xrCreateReferenceSpace(*session, &referenceSpaceCreateInfo, &m_ReferenceSpace);
+                    XR_FAILED(refResult)) {
+                    ErrorLog(
+                        "%s: unable to create reference local space: %s\n", __FUNCTION__, xr::ToCString(refResult));
+                }
+
+                // create stage space.
+                constexpr XrReferenceSpaceCreateInfo stageSpaceCreateInfo{
+                    XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_STAGE, Pose::Identity()};
+                if (const XrResult stageResult = xrCreateReferenceSpace(*session, &stageSpaceCreateInfo, &m_StageSpace);
+                    XR_FAILED(stageResult)) {
+                    ErrorLog(
+                        "%s: unable to create reference local space: %s\n", __FUNCTION__, xr::ToCString(stageResult));
+                }
+
+                TraceLoggingWrite(g_traceProvider, "xrCreateSession", TLPArg(*session, "Session"));
+            }
+
+            return result;
+        }
+
+        XrResult xrCreateReferenceSpace(XrSession session,
+                                        const XrReferenceSpaceCreateInfo* createInfo,
+                                        XrSpace* space) override {
+            if (createInfo->type != XR_TYPE_REFERENCE_SPACE_CREATE_INFO) {
+                return XR_ERROR_VALIDATION_FAILURE;
+            }
+            TraceLoggingWrite(g_traceProvider,
+                              "xrCreateReferenceSpace",
+                              TLPArg(session, "Session"),
+                              TLArg(xr::ToCString(createInfo->referenceSpaceType), "ReferenceSpaceType"),
+                              TLArg(xr::ToString(createInfo->poseInReferenceSpace).c_str(), "PoseInReferenceSpace"));
+            if (XR_REFERENCE_SPACE_TYPE_LOCAL == createInfo->referenceSpaceType) {
+                // TODO: adjust pose
+            }
+
+            const XrResult result = OpenXrApi::xrCreateReferenceSpace(session, createInfo, space);
+
+            DebugLog("xrCreateReferenceSpace: %u type: %d \n", *space, createInfo->referenceSpaceType);
+            if (XR_SUCCEEDED(result)) {
+                if (XR_REFERENCE_SPACE_TYPE_VIEW == createInfo->referenceSpaceType) {
+                    Log("creation of view space detected: %u\n", *space);
+                    DebugLog("view pose: %s\n", xr::ToString(createInfo->poseInReferenceSpace).c_str());
+
+                    // memorize view spaces
+                    TraceLoggingWrite(g_traceProvider, "xrCreateReferenceSpace", TLArg("View_Space", "Added"));
+                    m_ViewSpaces.insert(*space);
+                } else if (XR_REFERENCE_SPACE_TYPE_LOCAL == createInfo->referenceSpaceType) {
+                    Log("creation of local reference space detected: %u\n", *space);
+                    DebugLog("local pose: %s\n", xr::ToString(createInfo->poseInReferenceSpace).c_str());
+                    m_ReferenceSpace = *space;
+                }
+            }
+            TraceLoggingWrite(g_traceProvider, "xrCreateReferenceSpace", TLPArg(*space, "Space"));
+
+            return result;
+        }
+
+        XrResult xrLocateViews(XrSession session,
                                const XrViewLocateInfo* viewLocateInfo,
                                XrViewState* viewState,
                                uint32_t viewCapacityInput,
@@ -188,7 +272,7 @@ namespace openxr_api_layer {
                                                                 nullptr,
                                                                 viewLocateInfo->viewConfigurationType,
                                                                 viewLocateInfo->displayTime,
-                                                                sessionData->viewSpace};
+                                                                m_ViewSpace};
 
                     if (XR_SUCCEEDED(OpenXrApi::xrLocateViews(
                             session, &offsetViewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views))) {
@@ -203,16 +287,15 @@ namespace openxr_api_layer {
                 OpenXrApi::xrLocateViews(session, viewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views);
             TraceLoggingWrite(g_traceProvider, "xrLocateViews", TLArg(viewState->viewStateFlags, "ViewStateFlags"));
             if (m_State.m_OverrideActive) {
-
                 m_OriginalEyePose.clear();
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     m_OriginalEyePose.push_back(views[i].pose);
                 }
 
-                XrPosef targetPose{Pose::Identity()};
+                
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     // apply manipulation
-                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, targetPose);
+                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, m_State.m_TargetPos);
 
                     TraceLoggingWrite(g_traceProvider,
                                       "xrLocateViews",
@@ -221,6 +304,31 @@ namespace openxr_api_layer {
                 }
                 return result;
             }
+            return result;
+        }
+
+        XrResult xrLocateSpace(XrSpace space, XrSpace baseSpace, XrTime time, XrSpaceLocation* location) override {
+            if (location->type != XR_TYPE_SPACE_LOCATION) {
+                return XR_ERROR_VALIDATION_FAILURE;
+            }
+
+            DebugLog("xrLocateSpace(%u): %u %u\n", time, space, baseSpace);
+            TraceLoggingWrite(g_traceProvider,
+                              "xrLocateSpace",
+                              TLPArg(space, "Space"),
+                              TLPArg(baseSpace, "BaseSpace"),
+                              TLArg(time, "Time"));
+
+            // determine original location
+            const XrResult result = OpenXrApi::xrLocateSpace(space, baseSpace, time, location);
+            if (XR_FAILED(result)) {
+                ErrorLog("%s: xrLocateSpace failed: %d\n", __FUNCTION__, result);
+                return result;
+            }
+            if (m_State.m_OverrideActive && isViewSpace(space)) {
+                // TODO: manipulate view space location
+            }
+
             return result;
         }
 
@@ -246,7 +354,7 @@ namespace openxr_api_layer {
             std::vector<const XrCompositionLayerBaseHeader*> resetLayers{};
             std::vector<XrCompositionLayerProjection*> resetProjectionLayers{};
             std::vector<std::vector<XrCompositionLayerProjectionView>*> resetViews{};
-            
+
             for (auto layer : layers) {
                 XrCompositionLayerBaseHeader* resetBaseHeader{nullptr};
                 if (m_State.m_OverrideActive && XR_TYPE_COMPOSITION_LAYER_PROJECTION == layer->type) {
@@ -360,7 +468,7 @@ namespace openxr_api_layer {
                     // - 0.8m x 0.6m dimensions.
                     overlay.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
                     overlay.pose = Pose::Translation({0.0f, 0.0f, -1.0f});
-                    overlay.space = sessionData->viewSpace;
+                    overlay.space = m_ViewSpace;
                     overlay.size.width = 0.8f;
                     overlay.size.height = 0.6f;
 
@@ -369,8 +477,7 @@ namespace openxr_api_layer {
 
                     // Handle the cursor.
                     XrPosef aimPose;
-                    if (Pose::IsPoseValid(
-                            inputs->locateMotionController(inputs::Hands::Left, sessionData->viewSpace, aimPose))) {
+                    if (Pose::IsPoseValid(inputs->locateMotionController(inputs::Hands::Left, m_ViewSpace, aimPose))) {
                         // We will draw the cursor if and only if the controller aim hits close to the overlay (up
                         // to 200px on each corner) outside.
                         XrVector2f pixelsPerMeter = {overlay.subImage.imageRect.extent.width / overlay.size.width,
@@ -431,11 +538,13 @@ namespace openxr_api_layer {
                         }
                     }
                 }
-                
             }
 
             // Handle keyboard input
             m_Keyboard->HandleKeyboardInput(frameEndInfo->displayTime);
+
+            // capture hmd position if requested
+            CaptureHmdPosition(frameEndInfo->displayTime);
 
             // Make sure we never leave application inputs blocked for no reason.
             inputs->blockApplicationInput(needBlockApplicationInput);
@@ -449,7 +558,7 @@ namespace openxr_api_layer {
 
             const XrResult result = OpenXrApi::xrEndFrame(session, &resetFrameEndInfo);
 
-             // clean up memory
+            // clean up memory
             for (auto projection : resetProjectionLayers) {
                 delete projection;
             }
@@ -512,22 +621,8 @@ namespace openxr_api_layer {
                     cursorSwapchain->releaseImage();
                     cursorSwapchain->commitLastReleasedImage();
                 }
-
-                // Create a head-locked reference space.
-                XrReferenceSpaceCreateInfo createViewSpaceInfo{XR_TYPE_REFERENCE_SPACE_CREATE_INFO};
-                createViewSpaceInfo.referenceSpaceType = XR_REFERENCE_SPACE_TYPE_VIEW;
-                createViewSpaceInfo.poseInReferenceSpace = Pose::Identity();
-                CHECK_XRCMD(
-                    m_openxr.xrCreateReferenceSpace(composition->getSessionHandle(), &createViewSpaceInfo, &viewSpace));
             }
 
-            ~SessionData() override {
-                if (viewSpace != XR_NULL_HANDLE) {
-                    m_openxr.xrDestroySpace(viewSpace);
-                }
-            }
-
-            XrSpace viewSpace{XR_NULL_HANDLE};
             std::shared_ptr<graphics::ISwapchain> overlaySwapchain;
             bool overlayVisible{false};
             std::shared_ptr<graphics::ISwapchain> cursorSwapchain;
@@ -540,9 +635,39 @@ namespace openxr_api_layer {
             OpenXrApi& m_openxr;
         };
 
+        bool isViewSpace(XrSpace space) const {
+            return m_ViewSpaces.contains(space);
+        }
+
+        bool CaptureHmdPosition(XrTime time) {
+            if (m_State.m_CaptureHmdPos) {
+                m_State.m_CaptureHmdPos = false;
+                XrSpaceLocation location{XR_TYPE_SPACE_LOCATION, nullptr};
+                if (XR_SUCCEEDED(xrLocateSpace(m_ViewSpace, m_ReferenceSpace, time, &location))) {
+                    if (Pose::IsPoseValid(location.locationFlags)) {
+                        DebugLog("captured hmd pose: %s\n", xr::ToString(location.pose).c_str());
+                        m_State.m_TargetPos = location.pose;
+                        TraceLoggingWrite(g_traceProvider,
+                                          "CaptureHmdPosition",
+                                          TLArg(xr::ToString(m_State.m_TargetPos).c_str(), "Hmd Pose"));
+                        return true;
+                    }
+                    ErrorLog("pose of hmd in reference space not valid. locationFlags: %d\n", location.locationFlags);
+
+                } else {
+                    ErrorLog("unable to locate local reference space in stage reference space\n");
+                }
+            }
+            return false;
+        }
+
         bool m_bypassApiLayer{false};
 
         inputs::OverrideState m_State;
+        XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
+        XrSpace m_ViewSpace{XR_NULL_HANDLE};
+        XrSpace m_StageSpace{XR_NULL_HANDLE};
+        std::set<XrSpace> m_ViewSpaces{};
         std::vector<XrView> m_EyeOffsets{};
         std::vector<XrPosef> m_OriginalEyePose;
         std::unique_ptr<inputs::InputHandler> m_Keyboard{};

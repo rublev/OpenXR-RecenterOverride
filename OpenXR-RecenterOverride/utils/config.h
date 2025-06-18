@@ -20,6 +20,8 @@ enum class Cfg
     PosB,
     PosC,
     PosD,
+    KeyRecenter,
+    KeyCapture,
     KeyActivate,
     KeyForward,
     KeyBack,
@@ -77,21 +79,23 @@ class ConfigManager
         {Cfg::PosC, {"absolute", "c"}},
         {Cfg::PosD, {"absolute", "d"}},
 
-        {Cfg::KeyActivate, {"shortcuts", "activate"}},
-        {Cfg::KeyForward, {"shortcuts", "forward"}},
-        {Cfg::KeyBack, {"shortcuts", "back"}},
-        {Cfg::KeyUp, {"shortcuts", "up"}},
-        {Cfg::KeyDown, {"shortcuts", "down"}},
-        {Cfg::KeyRight, {"shortcuts", "right"}},
-        {Cfg::KeyLeft, {"shortcuts", "left"}},
-        {Cfg::KeyRotRight, {"shortcuts", "rotate_right"}},
-        {Cfg::KeyRotLeft, {"shortcuts", "rotate_left"}},
+        {Cfg::KeyRecenter, {"output", "recenter"}},
 
-        {Cfg::KeyOverlay, {"shortcuts", "toggle_overlay"}},
 
-        {Cfg::KeySaveConfig, {"shortcuts", "save_config"}},
-        {Cfg::KeySaveConfigApp, {"shortcuts", "save_config_app"}},
-        {Cfg::KeyReloadConfig, {"shortcuts", "reload_config"}}};
+        {Cfg::KeyCapture, {"input", "capture"}},
+        {Cfg::KeyActivate, {"input", "activate"}},
+        {Cfg::KeyForward, {"input", "forward"}},
+        {Cfg::KeyBack, {"input", "back"}},
+        {Cfg::KeyUp, {"input", "up"}},
+        {Cfg::KeyDown, {"input", "down"}},
+        {Cfg::KeyRight, {"input", "right"}},
+        {Cfg::KeyLeft, {"input", "left"}},
+        {Cfg::KeyRotRight, {"input", "rotate_right"}},
+        {Cfg::KeyRotLeft, {"input", "rotate_left"}},
+        {Cfg::KeyOverlay, {"input", "toggle_overlay"}},
+        {Cfg::KeySaveConfig, {"input", "save_config"}},
+        {Cfg::KeySaveConfigApp, {"input", "save_config_app"}},
+        {Cfg::KeyReloadConfig, {"input", "reload_config"}}};
 
     std::set<Cfg> m_KeysToSave{
                                Cfg::Forward,

@@ -92,7 +92,7 @@ namespace openxr_api_layer::utils::inputs {
         bool m_OverrideActive{false};
         bool m_OverlayEnabled{true};
         bool m_OverlayActive{false};
-        // TODO: initialize
+        bool m_CaptureHmdPos{false}; 
         XrPosef m_StageToLocal{xr::math::Pose::Identity()};
         XrPosef m_TargetPos{xr::math::Pose::Identity()};
     };
@@ -118,7 +118,8 @@ namespace openxr_api_layer::utils::inputs {
         explicit InputHandler(const std::string& application, OverrideState* state) : m_Application(application), m_State(state){};
         bool Init();
         void HandleKeyboardInput(XrTime time);
-        void ToggleActive(XrTime time) const;
+        void ToggleActive() const;
+        void CaptureHmdPos() const;
         void ToggleOverlay() const;
         void ChangePos(Direction dir) const;
         void ReloadConfig() const;

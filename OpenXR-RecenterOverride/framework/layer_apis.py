@@ -1,8 +1,11 @@
 # The list of OpenXR functions our layer will override.
 override_functions = [
     "xrGetSystem",
+    "xrCreateSession",
+    "xrCreateReferenceSpace",
     "xrEndFrame",
-    "xrLocateViews"
+    "xrLocateViews",
+    "xrLocateSpace"
 ]
 
 # The list of OpenXR functions our layer will use from the runtime.
