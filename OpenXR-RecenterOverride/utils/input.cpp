@@ -1174,7 +1174,7 @@ namespace openxr_api_layer::utils::inputs {
             m_ActivationTriggered = false;
         }
         if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
-            CaptureHmdPos();
+            GetState()->m_Target.CaptureHmdPosition(time);
         }
         if (m_Input.GetKeyState(Cfg::KeyForward, isRepeat)) {
             ChangePos(Direction::Fwd);
@@ -1221,10 +1221,6 @@ namespace openxr_api_layer::utils::inputs {
 
     void InputHandler::ToggleActive() const {
         GetState()->m_Action = CurrentAction::StartOverride;
-    }
-
-    void InputHandler::CaptureHmdPos() const {
-        GetState()->m_CaptureHmdPos = true;
     }
 
     void InputHandler::ToggleOverlay() const {

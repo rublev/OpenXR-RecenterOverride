@@ -7,25 +7,28 @@ namespace openxr_api_layer::utils::state {
 
     class OverridePosition {
       public:
-        void Init();
+        bool Init();
+        bool CaptureHmdPosition(XrTime time); 
         XrPosef& GetPose();
 
         XrSpace m_StageSpace{XR_NULL_HANDLE};
 
-      private:
+    private:
         XrPosef m_StageToLocal{xr::math::Pose::Identity()};
         XrPosef m_TargetPose{xr::math::Pose::Identity()};
+        bool m_UpsideDown{false};
     };
 
-    struct OverrideState {
+    struct SharedState {
         bool m_OverrideActive{false};
         CurrentAction m_Action{CurrentAction::None};
         bool m_OverlayEnabled{true};
         bool m_OverlayActive{false};
-        bool m_CaptureHmdPos{false};
         OverridePosition m_Target;
+        XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
+        XrSpace m_ViewSpace{XR_NULL_HANDLE};
     };
 } // namespace openxr_api_layer::utils::state
 
 // Singleton accessor.
-openxr_api_layer::utils::state::OverrideState* GetState();
+openxr_api_layer::utils::state::SharedState* GetState();

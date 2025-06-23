@@ -45,6 +45,8 @@ namespace {
 } // namespace
 
 namespace openxr_api_layer::utils::general {
+    using namespace DirectX;
+    using namespace xr::math;
 
     bool hitTest(const XrPosef& ray, const XrPosef& quadCenter, const XrExtent2Df& quadSize, XrPosef& hitPose) {
         using namespace DirectX;
@@ -94,6 +96,27 @@ namespace openxr_api_layer::utils::general {
             (-Dot(uDirection, point) + (quadSize.width / 2.f)) / quadSize.width,
             (-Dot(vDirection, point) + (quadSize.height / 2.f)) / quadSize.height,
         };
+    }
+
+    XrVector3f GetForwardVector(const XrQuaternionf& quaternion, bool inverted) {
+        XrVector3f forward;
+        xr::math::StoreXrVector3(&forward,
+                                 DirectX::XMVector3Rotate(LoadXrVector3(XrVector3f{0.0f, 0.0f, inverted ? 1.0f : -1.0f}),
+                                                          LoadXrQuaternion(quaternion)));
+        forward.y = 0;
+        return Normalize(forward);
+    }
+
+    XrQuaternionf GetYawRotation(const XrVector3f& forward, float yawAdjustment, bool upsideDown) {
+        XrQuaternionf rotation{};
+        StoreXrQuaternion(&rotation,
+                          DirectX::XMQuaternionRotationRollPitchYaw(
+                              0.0f, GetYawAngle(forward) + yawAdjustment, upsideDown ? floatPi : 0.0f));
+        return rotation;
+    }
+
+    float GetYawAngle(const XrVector3f& forward) {
+        return atan2f(forward.x, forward.z);
     }
 
     std::string LastErrorMsg() {

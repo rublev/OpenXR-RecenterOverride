@@ -3,7 +3,6 @@
 
 
 #pragma once
-#include "state.h"
 
 namespace xr::math {
 
@@ -51,6 +50,13 @@ namespace openxr_api_layer::utils::general {
         const XrVector2f uv = getUVCoordinates(point, quadCenter, quadSize);
         return {static_cast<LONG>(uv.x * quadPixelSize.width), static_cast<LONG>(uv.y * quadPixelSize.height)};
     }
+
+    XrVector3f GetForwardVector(const XrQuaternionf& quaternion, bool inverted);
+    XrQuaternionf GetYawRotation(const XrVector3f& forward, float yawAdjustment, bool upsideDown);
+    float GetYawAngle(const XrVector3f& forward);
+
+    constexpr float floatPi{static_cast<float>(M_PI)};
+    constexpr float angleToRadian{floatPi / 180.0f};
 
     std::string LastErrorMsg();
 

@@ -94,7 +94,8 @@ namespace openxr_api_layer {
                 Log(fmt::format("{} layer will be bypassed\n", LayerName));
                 return XR_SUCCESS;
             }
-            
+            GetState()->m_Target.Init();
+
             GetInput()->Init(createInfo->applicationInfo.applicationName);
 
             m_KeyboardOut = std::make_unique<KeyboardOutput>(KeyboardOutput());
@@ -181,7 +182,7 @@ namespace openxr_api_layer {
                 // create view space
                 constexpr XrReferenceSpaceCreateInfo viewSpaceCreateInfo{
                     XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_VIEW, Pose::Identity()};
-                if (const XrResult viewResult = xrCreateReferenceSpace(*session, &viewSpaceCreateInfo, &m_ViewSpace);
+                if (const XrResult viewResult = xrCreateReferenceSpace(*session, &viewSpaceCreateInfo, &GetState()->m_ViewSpace);
                     XR_FAILED(viewResult)) {
                     ErrorLog(
                         "%s: unable to create reference view space: %s\n", __FUNCTION__, xr::ToCString(viewResult));
@@ -191,7 +192,7 @@ namespace openxr_api_layer {
                 constexpr XrReferenceSpaceCreateInfo referenceSpaceCreateInfo{
                     XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_LOCAL, Pose::Identity()};
                 if (const XrResult refResult =
-                        xrCreateReferenceSpace(*session, &referenceSpaceCreateInfo, &m_ReferenceSpace);
+                        xrCreateReferenceSpace(*session, &referenceSpaceCreateInfo, &GetState()->m_ReferenceSpace);
                     XR_FAILED(refResult)) {
                     ErrorLog(
                         "%s: unable to create reference local space: %s\n", __FUNCTION__, xr::ToCString(refResult));
@@ -241,7 +242,7 @@ namespace openxr_api_layer {
                 } else if (XR_REFERENCE_SPACE_TYPE_LOCAL == createInfo->referenceSpaceType) {
                     Log("creation of local reference space detected: %u\n", *space);
                     DebugLog("local pose: %s\n", xr::ToString(createInfo->poseInReferenceSpace).c_str());
-                    m_ReferenceSpace = *space;
+                    GetState()->m_ReferenceSpace = *space;
                 }
             }
             TraceLoggingWrite(g_traceProvider, "xrCreateReferenceSpace", TLPArg(*space, "Space"));
@@ -276,7 +277,7 @@ namespace openxr_api_layer {
                                                                 nullptr,
                                                                 viewLocateInfo->viewConfigurationType,
                                                                 viewLocateInfo->displayTime,
-                                                                m_ViewSpace};
+                                                                GetState()->m_ViewSpace};
 
                     if (XR_SUCCEEDED(OpenXrApi::xrLocateViews(
                             session, &offsetViewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views))) {
@@ -476,7 +477,7 @@ namespace openxr_api_layer {
                     // - 0.8m x 0.6m dimensions.
                     overlay.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
                     overlay.pose = Pose::Translation({0.0f, 0.0f, -1.0f});
-                    overlay.space = m_ViewSpace;
+                    overlay.space = GetState()->m_ViewSpace;
                     overlay.size.width = 0.8f;
                     overlay.size.height = 0.6f;
 
@@ -485,7 +486,7 @@ namespace openxr_api_layer {
 
                     // Handle the cursor.
                     XrPosef aimPose;
-                    if (Pose::IsPoseValid(inputs->locateMotionController(Hands::Left, m_ViewSpace, aimPose))) {
+                    if (Pose::IsPoseValid(inputs->locateMotionController(Hands::Left, GetState()->m_ViewSpace, aimPose))) {
                         // We will draw the cursor if and only if the controller aim hits close to the overlay (up
                         // to 200px on each corner) outside.
                         XrVector2f pixelsPerMeter = {overlay.subImage.imageRect.extent.width / overlay.size.width,
@@ -561,9 +562,6 @@ namespace openxr_api_layer {
 
             // Handle keyboard input
             GetInput()->HandleKeyboardInput(frameEndInfo->displayTime);
-
-            // capture hmd position if requested
-            CaptureHmdPosition(frameEndInfo->displayTime);
 
             // Make sure we never leave application inputs blocked for no reason.
             inputs->blockApplicationInput(needBlockApplicationInput);
@@ -661,35 +659,10 @@ namespace openxr_api_layer {
             return m_ViewSpaces.contains(space);
         }
 
-        bool CaptureHmdPosition(XrTime time) {
-            if (GetState()->m_CaptureHmdPos) {
-                GetState()->m_CaptureHmdPos = false;
-                XrSpaceLocation location{XR_TYPE_SPACE_LOCATION, nullptr};
-                if (XR_SUCCEEDED(xrLocateSpace(m_ViewSpace, m_ReferenceSpace, time, &location))) {
-                    if (Pose::IsPoseValid(location.locationFlags)) {
-                        DebugLog("captured hmd pose: %s\n", xr::ToString(location.pose).c_str());
-                        GetState()->m_Target.GetPose() = location.pose;
-                        TraceLoggingWrite(g_traceProvider,
-                                          "CaptureHmdPosition",
-                                          TLArg(xr::ToString(GetState()->m_Target.GetPose()).c_str(), "Hmd Pose"));
-                        return true;
-                    }
-                    ErrorLog("pose of hmd in reference space not valid. locationFlags: %d\n", location.locationFlags);
-
-                } else {
-                    ErrorLog("unable to locate local reference space in stage reference space\n");
-                }
-            }
-            return false;
-        }
-
         bool m_bypassApiLayer{false};
 
         bool m_OverrideActive{false};
         bool m_WaitedForRecenter{false};
-
-        XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
-        XrSpace m_ViewSpace{XR_NULL_HANDLE};
 
         std::set<XrSpace> m_ViewSpaces{};
         std::vector<XrView> m_EyeOffsets{};

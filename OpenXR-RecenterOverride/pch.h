@@ -26,6 +26,9 @@
 #include <map>
 #include <set>
 
+#define _USE_MATH_DEFINES
+#include <cmath>
+
 using namespace std::chrono_literals;
 
 // Windows header files.
