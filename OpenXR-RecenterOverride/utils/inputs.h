@@ -107,8 +107,7 @@ namespace openxr_api_layer::utils::inputs {
         enum class Direction { Fwd, Back, Up, Down, Left, Right, RotRight, RotLeft };
 
       public:
-        explicit InputHandler(const std::string& application, general::OverrideState* state) : m_Application(application), m_State(state){};
-        bool Init();
+        bool Init(const std::string& application);
         void HandleKeyboardInput(XrTime time);
         void ToggleActive() const;
         void CaptureHmdPos() const;
@@ -122,8 +121,10 @@ namespace openxr_api_layer::utils::inputs {
       private:
         bool m_ActivationTriggered{false};
         std::string m_Application;
-        general::OverrideState* m_State;
         KeyboardInput m_Input;
     };
 
 } // namespace openxr_api_layer::utils::inputs
+
+// Singleton accessor.
+openxr_api_layer::utils::inputs::InputHandler* GetInput();

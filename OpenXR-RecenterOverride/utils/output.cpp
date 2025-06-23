@@ -6,14 +6,16 @@
 
 using namespace openxr_api_layer;
 using namespace log;
-using namespace utils::general;
+using namespace utils;
+using namespace general;
+using namespace state;
 
 void KeyboardOutput::Init() {
     GetConfig()->GetShortcut(Cfg::KeyRecenter, m_RecenterShortcut);
 }
 
 void KeyboardOutput::SendRecenterCommand() const {
-    if (CurrentAction::IssueRecenter == m_State->m_Action) {
+    if (CurrentAction::IssueRecenter == GetState()->m_Action) {
         std::vector<INPUT> inputs;
         std::vector<std::pair<unsigned, bool>> scanCodes;
         for (const int vKey : m_RecenterShortcut) {
@@ -30,7 +32,7 @@ void KeyboardOutput::SendRecenterCommand() const {
         if (inputs.size() != SendInput(static_cast<unsigned int>(inputs.size()), inputs.data(), sizeof(INPUT))) {
             ErrorLog("%s: unable to call SendInput: %s\n", __FUNCTION__, LastErrorMsg());
         }
-        m_State->m_Action = CurrentAction::WaitForRecenter;
+        GetState()->m_Action = CurrentAction::WaitForRecenter;
     }
 }
 

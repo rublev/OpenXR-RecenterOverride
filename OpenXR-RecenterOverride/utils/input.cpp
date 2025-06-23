@@ -31,8 +31,10 @@ namespace xr {
 namespace {
 
     using namespace openxr_api_layer::log;
-    using namespace openxr_api_layer::utils::general;
-    using namespace openxr_api_layer::utils::inputs;
+    using namespace openxr_api_layer::utils;
+    using namespace general;
+    using namespace state;
+    using namespace inputs;
     using namespace xr::math;
 
     struct FrameworkActions {
@@ -1212,24 +1214,25 @@ namespace openxr_api_layer::utils::inputs {
         }
     }
 
-    bool InputHandler::Init() {
+    bool InputHandler::Init(const std::string& application) {
+        m_Application = application;
         return m_Input.Init();
     }
 
     void InputHandler::ToggleActive() const {
-        m_State->m_Action = CurrentAction::StartOverride;
+        GetState()->m_Action = CurrentAction::StartOverride;
     }
 
     void InputHandler::CaptureHmdPos() const {
-        m_State->m_CaptureHmdPos = true;
+        GetState()->m_CaptureHmdPos = true;
     }
 
     void InputHandler::ToggleOverlay() const {
-        if (m_State->m_OverlayEnabled) {
+        if (GetState()->m_OverlayEnabled) {
             ErrorLog("overlay is deactivated in config file and cannot be activated\n");
             return;
         }
-        m_State->m_OverlayActive = !m_State->m_OverlayActive;
+        GetState()->m_OverlayActive = !GetState()->m_OverlayActive;
     }
 
     void InputHandler::ChangePos(const Direction dir) const {
@@ -1271,11 +1274,11 @@ namespace openxr_api_layer::utils::inputs {
     }
 
     void InputHandler::ReloadConfig() const {;
-        m_State->m_OverrideActive = false;
-        m_State->m_OverlayActive = false;
+        GetState()->m_OverrideActive = false;
+        GetState()->m_OverlayActive = false;
         bool success = GetConfig()->Init(m_Application);
         if (success) {
-            GetConfig()->GetBool(Cfg::OverlayEnabled, m_State->m_OverlayEnabled);
+            GetConfig()->GetBool(Cfg::OverlayEnabled, GetState()->m_OverlayEnabled);
         }
         //GetAudioOut()->Execute(!success ? Event::Error : Event::Load);
     }
@@ -1287,3 +1290,12 @@ namespace openxr_api_layer::utils::inputs {
     }
 
 } // namespace openxr_api_layer::utils::inputs
+
+std::unique_ptr<InputHandler> g_input = nullptr;
+
+InputHandler* GetInput() {
+    if (!g_input) {
+        g_input = std::make_unique<InputHandler>();
+    }
+    return g_input.get();
+}

@@ -3,6 +3,7 @@
 
 
 #pragma once
+#include "state.h"
 
 namespace xr::math {
 
@@ -50,18 +51,6 @@ namespace openxr_api_layer::utils::general {
         const XrVector2f uv = getUVCoordinates(point, quadCenter, quadSize);
         return {static_cast<LONG>(uv.x * quadPixelSize.width), static_cast<LONG>(uv.y * quadPixelSize.height)};
     }
-
-    enum class CurrentAction { None = 0, StartOverride, IssueRecenter, WaitForRecenter, EndOverride };
-
-    struct OverrideState {
-        bool m_OverrideActive{false};
-        CurrentAction m_Action{CurrentAction::None};
-        bool m_OverlayEnabled{true};
-        bool m_OverlayActive{false};
-        bool m_CaptureHmdPos{false};
-        XrPosef m_StageToLocal{xr::math::Pose::Identity()};
-        XrPosef m_TargetPos{xr::math::Pose::Identity()};
-    };
 
     std::string LastErrorMsg();
 

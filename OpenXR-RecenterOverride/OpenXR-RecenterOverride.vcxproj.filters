@@ -50,6 +50,9 @@
     <ClInclude Include="utils\outputs.h">
       <Filter>Utilities</Filter>
     </ClInclude>
+    <ClInclude Include="utils\state.h">
+      <Filter>Utilities</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="pch.cpp">
@@ -89,6 +92,9 @@
       <Filter>Utilities</Filter>
     </ClCompile>
     <ClCompile Include="utils\output.cpp">
+      <Filter>Utilities</Filter>
+    </ClCompile>
+    <ClCompile Include="utils\state.cpp">
       <Filter>Utilities</Filter>
     </ClCompile>
   </ItemGroup>

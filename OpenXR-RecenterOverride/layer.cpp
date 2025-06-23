@@ -12,6 +12,7 @@ namespace openxr_api_layer {
 
     using namespace log;
     using namespace utils;
+    using namespace state;
     using namespace general;
     using namespace inputs;
     using namespace xr::math;
@@ -93,12 +94,10 @@ namespace openxr_api_layer {
                 Log(fmt::format("{} layer will be bypassed\n", LayerName));
                 return XR_SUCCESS;
             }
+            
+            GetInput()->Init(createInfo->applicationInfo.applicationName);
 
-            m_KeyboardIn = std::make_unique<InputHandler>(
-                InputHandler(createInfo->applicationInfo.applicationName, &m_State));
-            m_KeyboardIn->Init();
-
-            m_KeyboardOut = std::make_unique<KeyboardOutput>(KeyboardOutput(&m_State, m_KeyboardIn.get()));
+            m_KeyboardOut = std::make_unique<KeyboardOutput>(KeyboardOutput());
             m_KeyboardOut->Init();
 
             for (uint32_t i = 0; i < createInfo->enabledApiLayerCount; i++) {
@@ -201,7 +200,7 @@ namespace openxr_api_layer {
                 // create stage space.
                 constexpr XrReferenceSpaceCreateInfo stageSpaceCreateInfo{
                     XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_STAGE, Pose::Identity()};
-                if (const XrResult stageResult = xrCreateReferenceSpace(*session, &stageSpaceCreateInfo, &m_StageSpace);
+                if (const XrResult stageResult = xrCreateReferenceSpace(*session, &stageSpaceCreateInfo, &(GetState()->m_Target.m_StageSpace));
                     XR_FAILED(stageResult)) {
                     ErrorLog(
                         "%s: unable to create reference local space: %s\n", __FUNCTION__, xr::ToCString(stageResult));
@@ -292,9 +291,9 @@ namespace openxr_api_layer {
                 OpenXrApi::xrLocateViews(session, viewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views);
             TraceLoggingWrite(g_traceProvider, "xrLocateViews", TLArg(viewState->viewStateFlags, "ViewStateFlags"));
 
-            if (CurrentAction::StartOverride == m_State.m_Action) {
+            if (CurrentAction::StartOverride == GetState()->m_Action) {
                 m_OverrideActive = true;
-                m_State.m_Action = CurrentAction::IssueRecenter;
+                GetState()->m_Action = CurrentAction::IssueRecenter;
             }
 
             if (m_OverrideActive) {
@@ -305,7 +304,7 @@ namespace openxr_api_layer {
                 
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     // apply manipulation
-                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, m_State.m_TargetPos);
+                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, GetState()->m_Target.GetPose());
 
                     TraceLoggingWrite(g_traceProvider,
                                       "xrLocateViews",
@@ -549,19 +548,19 @@ namespace openxr_api_layer {
                 }
             }
 
-            if (CurrentAction::WaitForRecenter == m_State.m_Action) {
+            if (CurrentAction::WaitForRecenter == GetState()->m_Action) {
                 if (!m_WaitedForRecenter) {
                     m_WaitedForRecenter = true;
                 } else {
                     m_OverrideActive = false;
                     m_WaitedForRecenter = false;
-                    m_State.m_Action = CurrentAction::None;
+                    GetState()->m_Action = CurrentAction::None;
                 }
 
             }
 
             // Handle keyboard input
-            m_KeyboardIn->HandleKeyboardInput(frameEndInfo->displayTime);
+            GetInput()->HandleKeyboardInput(frameEndInfo->displayTime);
 
             // capture hmd position if requested
             CaptureHmdPosition(frameEndInfo->displayTime);
@@ -663,16 +662,16 @@ namespace openxr_api_layer {
         }
 
         bool CaptureHmdPosition(XrTime time) {
-            if (m_State.m_CaptureHmdPos) {
-                m_State.m_CaptureHmdPos = false;
+            if (GetState()->m_CaptureHmdPos) {
+                GetState()->m_CaptureHmdPos = false;
                 XrSpaceLocation location{XR_TYPE_SPACE_LOCATION, nullptr};
                 if (XR_SUCCEEDED(xrLocateSpace(m_ViewSpace, m_ReferenceSpace, time, &location))) {
                     if (Pose::IsPoseValid(location.locationFlags)) {
                         DebugLog("captured hmd pose: %s\n", xr::ToString(location.pose).c_str());
-                        m_State.m_TargetPos = location.pose;
+                        GetState()->m_Target.GetPose() = location.pose;
                         TraceLoggingWrite(g_traceProvider,
                                           "CaptureHmdPosition",
-                                          TLArg(xr::ToString(m_State.m_TargetPos).c_str(), "Hmd Pose"));
+                                          TLArg(xr::ToString(GetState()->m_Target.GetPose()).c_str(), "Hmd Pose"));
                         return true;
                     }
                     ErrorLog("pose of hmd in reference space not valid. locationFlags: %d\n", location.locationFlags);
@@ -686,19 +685,16 @@ namespace openxr_api_layer {
 
         bool m_bypassApiLayer{false};
 
-        OverrideState m_State;
         bool m_OverrideActive{false};
         bool m_WaitedForRecenter{false};
 
         XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
         XrSpace m_ViewSpace{XR_NULL_HANDLE};
-        XrSpace m_StageSpace{XR_NULL_HANDLE};
 
         std::set<XrSpace> m_ViewSpaces{};
         std::vector<XrView> m_EyeOffsets{};
         std::vector<XrPosef> m_OriginalEyePose;
-
-        std::unique_ptr<InputHandler> m_KeyboardIn{};
+        
         std::unique_ptr<KeyboardOutput> m_KeyboardOut{};
 
         std::shared_ptr<graphics::ICompositionFrameworkFactory> m_compositionFrameworkFactory;
