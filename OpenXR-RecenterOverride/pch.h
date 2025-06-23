@@ -76,3 +76,4 @@ using Microsoft::WRL::ComPtr;
 #endif
 
 #include <utils/inputs.h>
+#include <utils/outputs.h>

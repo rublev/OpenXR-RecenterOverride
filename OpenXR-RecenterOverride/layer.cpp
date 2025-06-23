@@ -12,6 +12,8 @@ namespace openxr_api_layer {
 
     using namespace log;
     using namespace utils;
+    using namespace general;
+    using namespace inputs;
     using namespace xr::math;
 
     // Initialize these vectors with arrays of extensions to block and implicitly request for the instance.
@@ -92,9 +94,12 @@ namespace openxr_api_layer {
                 return XR_SUCCESS;
             }
 
-            m_Keyboard = std::make_unique<inputs::InputHandler>(
-                inputs::InputHandler(createInfo->applicationInfo.applicationName, &m_State));
-            m_Keyboard->Init();
+            m_KeyboardIn = std::make_unique<InputHandler>(
+                InputHandler(createInfo->applicationInfo.applicationName, &m_State));
+            m_KeyboardIn->Init();
+
+            m_KeyboardOut = std::make_unique<KeyboardOutput>(KeyboardOutput(&m_State, m_KeyboardIn.get()));
+            m_KeyboardOut->Init();
 
             for (uint32_t i = 0; i < createInfo->enabledApiLayerCount; i++) {
                 TraceLoggingWrite(
@@ -119,11 +124,11 @@ namespace openxr_api_layer {
             m_compositionFrameworkFactory = graphics::createCompositionFrameworkFactory(
                 *createInfo, GetXrInstance(), m_xrGetInstanceProcAddr, graphics::CompositionApi::D3D11);
             m_inputFrameworkFactory =
-                inputs::createInputFrameworkFactory(*createInfo,
+                createInputFrameworkFactory(*createInfo,
                                                     GetXrInstance(),
                                                     m_xrGetInstanceProcAddr,
-                                                    (utils::inputs::InputMethod::MotionControllerSpatial |
-                                                     utils::inputs::InputMethod::MotionControllerButtons));
+                                                    (InputMethod::MotionControllerSpatial |
+                                                     InputMethod::MotionControllerButtons));
 
             // Needed by DirectXTex.
             CoInitializeEx(nullptr, COINIT_MULTITHREADED);
@@ -286,12 +291,17 @@ namespace openxr_api_layer {
             const XrResult result =
                 OpenXrApi::xrLocateViews(session, viewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views);
             TraceLoggingWrite(g_traceProvider, "xrLocateViews", TLArg(viewState->viewStateFlags, "ViewStateFlags"));
-            if (m_State.m_OverrideActive) {
+
+            if (CurrentAction::StartOverride == m_State.m_Action) {
+                m_OverrideActive = true;
+                m_State.m_Action = CurrentAction::IssueRecenter;
+            }
+
+            if (m_OverrideActive) {
                 m_OriginalEyePose.clear();
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     m_OriginalEyePose.push_back(views[i].pose);
                 }
-
                 
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     // apply manipulation
@@ -302,7 +312,6 @@ namespace openxr_api_layer {
                                       TLArg(i, "Index"),
                                       TLArg(xr::ToString(views[i].pose).c_str(), "PoseAfter"));
                 }
-                return result;
             }
             return result;
         }
@@ -325,7 +334,7 @@ namespace openxr_api_layer {
                 ErrorLog("%s: xrLocateSpace failed: %d\n", __FUNCTION__, result);
                 return result;
             }
-            if (m_State.m_OverrideActive && isViewSpace(space)) {
+            if (m_OverrideActive && isViewSpace(space)) {
                 // TODO: manipulate view space location
             }
 
@@ -357,7 +366,7 @@ namespace openxr_api_layer {
 
             for (auto layer : layers) {
                 XrCompositionLayerBaseHeader* resetBaseHeader{nullptr};
-                if (m_State.m_OverrideActive && XR_TYPE_COMPOSITION_LAYER_PROJECTION == layer->type) {
+                if (m_OverrideActive && XR_TYPE_COMPOSITION_LAYER_PROJECTION == layer->type) {
                     auto* projectionLayer = reinterpret_cast<const XrCompositionLayerProjection*>(layer);
 
                     auto projectionViews = new std::vector<XrCompositionLayerProjectionView>{};
@@ -390,7 +399,7 @@ namespace openxr_api_layer {
             // Handle the overlay.
             graphics::ICompositionFramework* composition =
                 m_compositionFrameworkFactory->getCompositionFramework(session);
-            inputs::IInputFramework* inputs = m_inputFrameworkFactory->getInputFramework(session);
+            IInputFramework* inputs = m_inputFrameworkFactory->getInputFramework(session);
             if (composition) {
                 SessionData* sessionData = composition->getSessionData<SessionData>();
 
@@ -404,7 +413,7 @@ namespace openxr_api_layer {
                 // Detect option button presses.
                 const bool wasOptionButtonPressed = sessionData->wasOptionButtonPressed;
                 sessionData->wasOptionButtonPressed =
-                    inputs->getMotionControllerButtonState(inputs::Hands::Left, (inputs::MotionControllerButton::Menu));
+                    inputs->getMotionControllerButtonState(Hands::Left, (MotionControllerButton::Menu));
                 if (sessionData->wasOptionButtonPressed && !wasOptionButtonPressed) {
                     sessionData->overlayVisible = !sessionData->overlayVisible;
                 }
@@ -477,7 +486,7 @@ namespace openxr_api_layer {
 
                     // Handle the cursor.
                     XrPosef aimPose;
-                    if (Pose::IsPoseValid(inputs->locateMotionController(inputs::Hands::Left, m_ViewSpace, aimPose))) {
+                    if (Pose::IsPoseValid(inputs->locateMotionController(Hands::Left, m_ViewSpace, aimPose))) {
                         // We will draw the cursor if and only if the controller aim hits close to the overlay (up
                         // to 200px on each corner) outside.
                         XrVector2f pixelsPerMeter = {overlay.subImage.imageRect.extent.width / overlay.size.width,
@@ -521,7 +530,7 @@ namespace openxr_api_layer {
                             // Detect trigger presses.
                             const bool wasTriggeredPressed = sessionData->wasTriggeredPressed;
                             sessionData->wasTriggeredPressed = inputs->getMotionControllerButtonState(
-                                inputs::Hands::Left, (inputs::MotionControllerButton::Select));
+                                Hands::Left, (MotionControllerButton::Select));
                             if (sessionData->wasTriggeredPressed && !wasTriggeredPressed) {
                                 // Determine if we clicked either rectangles.
                                 if (cursorPos.x > rect1.left && cursorPos.x < rect1.right && cursorPos.y > rect1.top &&
@@ -540,8 +549,19 @@ namespace openxr_api_layer {
                 }
             }
 
+            if (CurrentAction::WaitForRecenter == m_State.m_Action) {
+                if (!m_WaitedForRecenter) {
+                    m_WaitedForRecenter = true;
+                } else {
+                    m_OverrideActive = false;
+                    m_WaitedForRecenter = false;
+                    m_State.m_Action = CurrentAction::None;
+                }
+
+            }
+
             // Handle keyboard input
-            m_Keyboard->HandleKeyboardInput(frameEndInfo->displayTime);
+            m_KeyboardIn->HandleKeyboardInput(frameEndInfo->displayTime);
 
             // capture hmd position if requested
             CaptureHmdPosition(frameEndInfo->displayTime);
@@ -565,6 +585,9 @@ namespace openxr_api_layer {
             for (auto views : resetViews) {
                 delete views;
             }
+
+            // send recenter command if necessary
+            m_KeyboardOut->SendRecenterCommand();
 
             return result;
         }
@@ -663,17 +686,23 @@ namespace openxr_api_layer {
 
         bool m_bypassApiLayer{false};
 
-        inputs::OverrideState m_State;
+        OverrideState m_State;
+        bool m_OverrideActive{false};
+        bool m_WaitedForRecenter{false};
+
         XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
         XrSpace m_ViewSpace{XR_NULL_HANDLE};
         XrSpace m_StageSpace{XR_NULL_HANDLE};
+
         std::set<XrSpace> m_ViewSpaces{};
         std::vector<XrView> m_EyeOffsets{};
         std::vector<XrPosef> m_OriginalEyePose;
-        std::unique_ptr<inputs::InputHandler> m_Keyboard{};
+
+        std::unique_ptr<InputHandler> m_KeyboardIn{};
+        std::unique_ptr<KeyboardOutput> m_KeyboardOut{};
 
         std::shared_ptr<graphics::ICompositionFrameworkFactory> m_compositionFrameworkFactory;
-        std::shared_ptr<inputs::IInputFrameworkFactory> m_inputFrameworkFactory;
+        std::shared_ptr<IInputFrameworkFactory> m_inputFrameworkFactory;
     };
 
     // This method is required by the framework to instantiate your OpenXrApi implementation.

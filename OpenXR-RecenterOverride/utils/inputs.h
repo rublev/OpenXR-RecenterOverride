@@ -88,19 +88,11 @@ namespace openxr_api_layer::utils::inputs {
                                                                         PFN_xrGetInstanceProcAddr xrGetInstanceProcAddr,
                                                                         InputMethod methods);
 
-    struct OverrideState {
-        bool m_OverrideActive{false};
-        bool m_OverlayEnabled{true};
-        bool m_OverlayActive{false};
-        bool m_CaptureHmdPos{false}; 
-        XrPosef m_StageToLocal{xr::math::Pose::Identity()};
-        XrPosef m_TargetPos{xr::math::Pose::Identity()};
-    };
-
     class KeyboardInput {
       public:
         bool Init();
         bool GetKeyState(Cfg key, bool& isRepeat);
+        [[nodiscard]] bool AreAllKeysReleased(const Cfg key) const;
 
       private:
         bool UpdateKeyState(const std::set<int>& vkKeySet, const std::set<int>& vkExclusionSet, bool& isRepeat);
@@ -115,7 +107,7 @@ namespace openxr_api_layer::utils::inputs {
         enum class Direction { Fwd, Back, Up, Down, Left, Right, RotRight, RotLeft };
 
       public:
-        explicit InputHandler(const std::string& application, OverrideState* state) : m_Application(application), m_State(state){};
+        explicit InputHandler(const std::string& application, general::OverrideState* state) : m_Application(application), m_State(state){};
         bool Init();
         void HandleKeyboardInput(XrTime time);
         void ToggleActive() const;
@@ -128,8 +120,9 @@ namespace openxr_api_layer::utils::inputs {
          
 
       private:
+        bool m_ActivationTriggered{false};
         std::string m_Application;
-        OverrideState* m_State;
+        general::OverrideState* m_State;
         KeyboardInput m_Input;
     };
 

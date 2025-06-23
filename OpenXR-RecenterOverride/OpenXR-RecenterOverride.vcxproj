@@ -164,6 +164,7 @@ copy $(SolutionDir)\assets\cursor.png $(OutDir)
     <ClInclude Include="utils\general.h" />
     <ClInclude Include="utils\graphics.h" />
     <ClInclude Include="utils\inputs.h" />
+    <ClInclude Include="utils\outputs.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="framework\dispatch.cpp" />
@@ -181,6 +182,7 @@ copy $(SolutionDir)\assets\cursor.png $(OutDir)
     <ClCompile Include="utils\d3d12.cpp" />
     <ClCompile Include="utils\general.cpp" />
     <ClCompile Include="utils\input.cpp" />
+    <ClCompile Include="utils\output.cpp" />
   </ItemGroup>
   <ItemGroup>
     <None Include="framework\dispatch_generator.py" />

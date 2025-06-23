@@ -1093,10 +1093,19 @@ namespace openxr_api_layer::utils::inputs {
         return UpdateKeyState(it->second.first, it->second.second, isRepeat);
     }
 
+    bool KeyboardInput::AreAllKeysReleased(const Cfg key) const {
+        const auto it = m_ShortCuts.find(key);
+        if (it == m_ShortCuts.end()) {
+            ErrorLog("%s(%d): unable to find key\n", __FUNCTION__, key);
+            return true;
+        }
+        return std::ranges::none_of(it->second.first, [](const int vk) { return GetAsyncKeyState(vk) < 0; });
+    }
+
     bool KeyboardInput::UpdateKeyState(const std::set<int>& vkKeySet,
                                        const std::set<int>& vkExclusionSet,
                                        bool& isRepeat) {
-        const auto isPressed =
+        const bool isPressed =
             vkKeySet.size() > 0 &&
             std::ranges::all_of(vkKeySet, [](const int vk) { return GetAsyncKeyState(vk) < 0; }) &&
             std::ranges::none_of(vkExclusionSet, [](const int vk) { return GetAsyncKeyState(vk) < 0; });
@@ -1156,7 +1165,11 @@ namespace openxr_api_layer::utils::inputs {
     void InputHandler::HandleKeyboardInput(const XrTime time) {
         bool isRepeat{false};
         if (m_Input.GetKeyState(Cfg::KeyActivate, isRepeat) && !isRepeat) {
+            m_ActivationTriggered = true;
+        }
+        if (m_ActivationTriggered && m_Input.AreAllKeysReleased(Cfg::KeyActivate)) {
             ToggleActive();
+            m_ActivationTriggered = false;
         }
         if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
             CaptureHmdPos();
@@ -1204,7 +1217,7 @@ namespace openxr_api_layer::utils::inputs {
     }
 
     void InputHandler::ToggleActive() const {
-        m_State->m_OverrideActive = !m_State->m_OverrideActive;
+        m_State->m_Action = CurrentAction::StartOverride;
     }
 
     void InputHandler::CaptureHmdPos() const {

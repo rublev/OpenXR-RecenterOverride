@@ -96,4 +96,24 @@ namespace openxr_api_layer::utils::general {
         };
     }
 
+    std::string LastErrorMsg() {
+        if (const DWORD error = GetLastError()) {
+            LPVOID buffer;
+            if (const DWORD bufLen = FormatMessage(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
+                                                       FORMAT_MESSAGE_IGNORE_INSERTS,
+                                                   nullptr,
+                                                   error,
+                                                   MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                                                   reinterpret_cast<LPTSTR>(&buffer),
+                                                   0,
+                                                   nullptr)) {
+                const auto lpStr = static_cast<LPCSTR>(buffer);
+                const std::string result(lpStr, lpStr + bufLen);
+                LocalFree(buffer);
+                return std::to_string(error) + " - " + result;
+            }
+        }
+        return "0";
+    }
+
 } // namespace openxr_api_layer::utils::general
