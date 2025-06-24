@@ -100,6 +100,14 @@ namespace openxr_api_layer::utils::inputs {
         std::map<Cfg, std::pair<std::set<int>, std::set<int>>> m_ShortCuts;
         std::map<std::set<int>, std::pair<bool, std::chrono::steady_clock::time_point>> m_KeyStates;
         const std::chrono::milliseconds m_KeyRepeatDelay = 300ms;
+        std::set<Cfg> m_Manipulators{Cfg::KeyForward,
+                                     Cfg::KeyBack,
+                                     Cfg::KeyUp,
+                                     Cfg::KeyDown,
+                                     Cfg::KeyRight,
+                                     Cfg::KeyLeft,
+                                     Cfg::KeyRotRight,
+                                     Cfg::KeyRotLeft};
     };
 
     class InputHandler {
@@ -111,12 +119,13 @@ namespace openxr_api_layer::utils::inputs {
         void HandleKeyboardInput(XrTime time);
         static void ToggleActive();
         void ToggleOverlay() const;
-        static void ChangePos(Direction dir);
+        void ChangePos(Direction dir);
         void ReloadConfig() const;
         void SaveConfig(XrTime time, bool forApp) const;
 
       private:
         bool m_ActivationTriggered{false};
+        bool m_RecenterOnManipulation{true};
         std::string m_Application;
         KeyboardInput m_Input;
     };

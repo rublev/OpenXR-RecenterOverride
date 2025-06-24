@@ -5,9 +5,7 @@
 enum class Cfg
 {
     Enabled = 0,
-    PhysicalEnabled,
-    OverlayEnabled,
-    PhysicalEarly,
+    OnManipulation,
     UpsideDown,
     PosX,
     PosY,
@@ -27,6 +25,7 @@ enum class Cfg
     KeyLeft,
     KeyRotRight,
     KeyRotLeft,
+    KeyFastModifier,
     KeyOverlay,
     KeySaveConfig,
     KeySaveConfigApp,
@@ -55,38 +54,36 @@ class ConfigManager
     std::string m_ApplicationIni;
 
     // needs to include all configurable values of enum ConfigKey
-    std::map<Cfg, std::pair<std::string, std::string>> m_Keys{
-        {Cfg::Enabled, {"startup", "enabled"}},
-        {Cfg::PhysicalEnabled, {"startup", "physical_enabled"}},
-        {Cfg::OverlayEnabled, {"startup", "overlay_enabled"}},
-        {Cfg::PhysicalEarly, {"startup", "physical_early_init"}},
-        {Cfg::UpsideDown, {"startup", "upside_down"}},
+    std::map<Cfg, std::pair<std::string, std::string>> m_Keys{{Cfg::Enabled, {"startup", "enabled"}},
+                                                              {Cfg::OnManipulation, {"startup", "recenter_on_manipulation"}},
+                                                              {Cfg::UpsideDown, {"startup", "upside_down"}},
 
-        {Cfg::PosX, {"absolute", "x"}},
-        {Cfg::PosY, {"absolute", "y"}},
-        {Cfg::PosZ, {"absolute", "z"}},
-        {Cfg::PosA, {"absolute", "a"}},
-        {Cfg::PosB, {"absolute", "b"}},
-        {Cfg::PosC, {"absolute", "c"}},
-        {Cfg::PosD, {"absolute", "d"}},
+                                                              {Cfg::PosX, {"target", "x"}},
+                                                              {Cfg::PosY, {"target", "y"}},
+                                                              {Cfg::PosZ, {"target", "z"}},
+                                                              {Cfg::PosA, {"target", "a"}},
+                                                              {Cfg::PosB, {"target", "b"}},
+                                                              {Cfg::PosC, {"target", "c"}},
+                                                              {Cfg::PosD, {"target", "d"}},
 
-        {Cfg::KeyRecenter, {"output", "recenter"}},
+                                                              {Cfg::KeyRecenter, {"output", "recenter"}},
 
+                                                              {Cfg::KeyCapture, {"input", "capture"}},
+                                                              {Cfg::KeyActivate, {"input", "activate"}},
+                                                              {Cfg::KeyForward, {"input", "forward"}},
+                                                              {Cfg::KeyBack, {"input", "back"}},
+                                                              {Cfg::KeyUp, {"input", "up"}},
+                                                              {Cfg::KeyDown, {"input", "down"}},
+                                                              {Cfg::KeyRight, {"input", "right"}},
+                                                              {Cfg::KeyLeft, {"input", "left"}},
+                                                              {Cfg::KeyRotRight, {"input", "rotate_right"}},
+                                                              {Cfg::KeyRotLeft, {"input", "rotate_left"}},
+                                                              {Cfg::KeyFastModifier, {"input", "fast_modifier"}},
 
-        {Cfg::KeyCapture, {"input", "capture"}},
-        {Cfg::KeyActivate, {"input", "activate"}},
-        {Cfg::KeyForward, {"input", "forward"}},
-        {Cfg::KeyBack, {"input", "back"}},
-        {Cfg::KeyUp, {"input", "up"}},
-        {Cfg::KeyDown, {"input", "down"}},
-        {Cfg::KeyRight, {"input", "right"}},
-        {Cfg::KeyLeft, {"input", "left"}},
-        {Cfg::KeyRotRight, {"input", "rotate_right"}},
-        {Cfg::KeyRotLeft, {"input", "rotate_left"}},
-        {Cfg::KeyOverlay, {"input", "toggle_overlay"}},
-        {Cfg::KeySaveConfig, {"input", "save_config"}},
-        {Cfg::KeySaveConfigApp, {"input", "save_config_app"}},
-        {Cfg::KeyReloadConfig, {"input", "reload_config"}}};
+                                                              {Cfg::KeyOverlay, {"input", "toggle_overlay"}},
+                                                              {Cfg::KeySaveConfig, {"input", "save_config"}},
+                                                              {Cfg::KeySaveConfigApp, {"input", "save_config_app"}},
+                                                              {Cfg::KeyReloadConfig, {"input", "reload_config"}}};
 
     std::set<Cfg> m_KeysToSave{
                                Cfg::PosX,

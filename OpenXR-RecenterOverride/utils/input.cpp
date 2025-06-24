@@ -1139,6 +1139,7 @@ namespace openxr_api_layer::utils::inputs {
                                        Cfg::KeyLeft,
                                        Cfg::KeyRotRight,
                                        Cfg::KeyRotLeft,
+                                       Cfg::KeyFastModifier,
                                        Cfg::KeyOverlay,
                                        Cfg::KeySaveConfig,
                                        Cfg::KeySaveConfigApp,
@@ -1149,13 +1150,20 @@ namespace openxr_api_layer::utils::inputs {
         for (const Cfg& activity : activities) {
             std::set<int> shortcut;
             if (GetConfig()->GetShortcut(activity, shortcut)) {
-                // modifiers not included in the shortcut are put in the exclusion list
+                // modifiers not included in the shortcut (or in fast_modifiers for manipulation keys) are put in the
+                // exclusion list
                 std::set<int> modifiersNotSet;
                 for (const int& modifier : modifiers) {
-                    if (!shortcut.contains(modifier)) {
-                        modifiersNotSet.insert(modifier);
+                    std::set<int> fastModifiers;
+                    if ((m_Manipulators.contains(activity) &&
+                         GetConfig()->GetShortcut(Cfg::KeyFastModifier, fastModifiers) &&
+                         fastModifiers.contains(modifier)) ||
+                        shortcut.contains(modifier)) {
+                        continue;
                     }
+                    modifiersNotSet.insert(modifier);
                 }
+
                 m_ShortCuts[activity] = {shortcut, modifiersNotSet};
             } else {
                 success = false;
@@ -1169,47 +1177,48 @@ namespace openxr_api_layer::utils::inputs {
         if (m_Input.GetKeyState(Cfg::KeyActivate, isRepeat) && !isRepeat) {
             m_ActivationTriggered = true;
         }
-        if (m_ActivationTriggered && m_Input.AreAllKeysReleased(Cfg::KeyActivate)) {
-            ToggleActive();
-            m_ActivationTriggered = false;
-        }
         if (m_Input.GetKeyState(Cfg::KeyForward, isRepeat)) {
             ChangePos(Direction::Fwd);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyBack, isRepeat)) {
             ChangePos(Direction::Back);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyUp, isRepeat)) {
             ChangePos(Direction::Up);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyDown, isRepeat)) {
             ChangePos(Direction::Down);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyRight, isRepeat)) {
             ChangePos(Direction::Right);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyLeft, isRepeat)) {
             ChangePos(Direction::Left);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyRotRight, isRepeat)) {
             ChangePos(Direction::RotRight);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_Input.GetKeyState(Cfg::KeyRotLeft, isRepeat)) {
             ChangePos(Direction::RotLeft);
-            m_ActivationTriggered = true;
+            m_ActivationTriggered = m_RecenterOnManipulation;
+        }
+        if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
+            GetState()->m_Target.CaptureHmdPosition(time);
+            m_ActivationTriggered = m_RecenterOnManipulation;
         }
         if (m_ActivationTriggered && m_Input.AreAllKeysReleased(Cfg::KeyActivate) &&
             m_Input.AreAllKeysReleased(Cfg::KeyForward) && m_Input.AreAllKeysReleased(Cfg::KeyBack) &&
             m_Input.AreAllKeysReleased(Cfg::KeyUp) && m_Input.AreAllKeysReleased(Cfg::KeyDown) &&
             m_Input.AreAllKeysReleased(Cfg::KeyRight) && m_Input.AreAllKeysReleased(Cfg::KeyLeft) &&
-            m_Input.AreAllKeysReleased(Cfg::KeyRotRight) && m_Input.AreAllKeysReleased(Cfg::KeyRotLeft)) {
+            m_Input.AreAllKeysReleased(Cfg::KeyRotRight) && m_Input.AreAllKeysReleased(Cfg::KeyRotLeft) &&
+            m_Input.AreAllKeysReleased(Cfg::KeyFastModifier) && m_Input.AreAllKeysReleased(Cfg::KeyCapture)) {
             ToggleActive();
             m_ActivationTriggered = false;
         }
@@ -1234,6 +1243,7 @@ namespace openxr_api_layer::utils::inputs {
 
     bool InputHandler::Init(const std::string& application) {
         m_Application = application;
+        GetConfig()->GetBool(Cfg::OnManipulation, m_RecenterOnManipulation);
         return m_Input.Init();
     }
 
@@ -1250,19 +1260,25 @@ namespace openxr_api_layer::utils::inputs {
     }
 
     void InputHandler::ChangePos(const Direction dir) {
+        float amountModifier = 0.1f;
+        if (bool isRepeat{false}; m_Input.GetKeyState(Cfg::KeyFastModifier, isRepeat)) {
+            amountModifier = 1.0f;
+        }
         if (Direction::RotLeft != dir && Direction::RotRight != dir) {
-            const XrVector3f direction{Direction::Left == dir    ? 0.01f
-                                       : Direction::Right == dir ? -0.01f
+            const float amount = amountModifier * 0.01f;
+            const XrVector3f direction{Direction::Left == dir    ? amount
+                                       : Direction::Right == dir ? -amount
                                                                  : 0.0f,
-                                       Direction::Up == dir     ? 0.01f
-                                       : Direction::Down == dir ? -0.01f
+                                       Direction::Up == dir     ? amount
+                                       : Direction::Down == dir ? -amount
                                                                 : 0.0f,
-                                       Direction::Fwd == dir    ? 0.01f
-                                       : Direction::Back == dir ? -0.01f
+                                       Direction::Fwd == dir    ? amount
+                                       : Direction::Back == dir ? -amount
                                                                 : 0.0f};
             GetState()->m_Target.ChangeTranslation(direction);
         } else {
-            GetState()->m_Target.ChangeRotation(Direction::RotRight == dir ? -angleToRadian : angleToRadian);
+            const float angle = amountModifier * (Direction::RotRight == dir ? -angleToRadian : angleToRadian);
+            GetState()->m_Target.ChangeRotation(angle);
         }
     }
 
@@ -1270,9 +1286,7 @@ namespace openxr_api_layer::utils::inputs {
         GetState()->m_OverrideActive = false;
         GetState()->m_OverlayActive = false;
         bool success = GetConfig()->Init(m_Application);
-        if (success) {
-            GetConfig()->GetBool(Cfg::OverlayEnabled, GetState()->m_OverlayEnabled);
-        }
+        // TODO: load pose
         //GetAudioOut()->Execute(!success ? Event::Error : Event::Load);
     }
 
