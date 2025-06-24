@@ -1173,33 +1173,51 @@ namespace openxr_api_layer::utils::inputs {
             ToggleActive();
             m_ActivationTriggered = false;
         }
-        if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
-            GetState()->m_Target.CaptureHmdPosition(time);
-        }
         if (m_Input.GetKeyState(Cfg::KeyForward, isRepeat)) {
             ChangePos(Direction::Fwd);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyBack, isRepeat)) {
             ChangePos(Direction::Back);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyUp, isRepeat)) {
             ChangePos(Direction::Up);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyDown, isRepeat)) {
             ChangePos(Direction::Down);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyRight, isRepeat)) {
             ChangePos(Direction::Right);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyLeft, isRepeat)) {
             ChangePos(Direction::Left);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyRotRight, isRepeat)) {
             ChangePos(Direction::RotRight);
+            m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyRotLeft, isRepeat)) {
             ChangePos(Direction::RotLeft);
+            m_ActivationTriggered = true;
         }
+        if (m_ActivationTriggered && m_Input.AreAllKeysReleased(Cfg::KeyActivate) &&
+            m_Input.AreAllKeysReleased(Cfg::KeyForward) && m_Input.AreAllKeysReleased(Cfg::KeyBack) &&
+            m_Input.AreAllKeysReleased(Cfg::KeyUp) && m_Input.AreAllKeysReleased(Cfg::KeyDown) &&
+            m_Input.AreAllKeysReleased(Cfg::KeyRight) && m_Input.AreAllKeysReleased(Cfg::KeyLeft) &&
+            m_Input.AreAllKeysReleased(Cfg::KeyRotRight) && m_Input.AreAllKeysReleased(Cfg::KeyRotLeft)) {
+            ToggleActive();
+            m_ActivationTriggered = false;
+        }
+
+        if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
+            GetState()->m_Target.CaptureHmdPosition(time);
+        }
+
         if (m_Input.GetKeyState(Cfg::KeyOverlay, isRepeat) && !isRepeat) {
             ToggleOverlay();
         }
@@ -1219,7 +1237,7 @@ namespace openxr_api_layer::utils::inputs {
         return m_Input.Init();
     }
 
-    void InputHandler::ToggleActive() const {
+    void InputHandler::ToggleActive() {
         GetState()->m_Action = CurrentAction::StartOverride;
     }
 
@@ -1231,42 +1249,21 @@ namespace openxr_api_layer::utils::inputs {
         GetState()->m_OverlayActive = !GetState()->m_OverlayActive;
     }
 
-    void InputHandler::ChangePos(const Direction dir) const {
-        /* TODO: implement
-        bool success;
-
-        if (auto* tracker = reinterpret_cast<Tracker::VirtualTracker*>(m_Layer->m_Tracker)) {
-            if (Direction::RotLeft != dir && Direction::RotRight != dir) {
-                const XrVector3f direction{Direction::Left == dir    ? 0.01f
-                                           : Direction::Right == dir ? -0.01f
-                                                                     : 0.0f,
-                                           Direction::Up == dir     ? 0.01f
-                                           : Direction::Down == dir ? -0.01f
-                                                                    : 0.0f,
-                                           Direction::Fwd == dir    ? 0.01f
-                                           : Direction::Back == dir ? -0.01f
-                                                                    : 0.0f};
-                success = tracker->ChangeOffset(direction);
-            } else {
-                success = tracker->ChangeRotation(Direction::RotRight == dir ? -Tracker::angleToRadian
-                                                                             : Tracker::angleToRadian);
-            }
+    void InputHandler::ChangePos(const Direction dir) {
+        if (Direction::RotLeft != dir && Direction::RotRight != dir) {
+            const XrVector3f direction{Direction::Left == dir    ? 0.01f
+                                       : Direction::Right == dir ? -0.01f
+                                                                 : 0.0f,
+                                       Direction::Up == dir     ? 0.01f
+                                       : Direction::Down == dir ? -0.01f
+                                                                : 0.0f,
+                                       Direction::Fwd == dir    ? 0.01f
+                                       : Direction::Back == dir ? -0.01f
+                                                                : 0.0f};
+            GetState()->m_Target.ChangeTranslation(direction);
         } else {
-            ErrorLog("unable to cast tracker to VirtualTracker pointer\n");
-            success = false;
+            GetState()->m_Target.ChangeRotation(Direction::RotRight == dir ? -angleToRadian : angleToRadian);
         }
-
-        GetAudioOut()->Execute(!success                    ? Event::Error
-                               : Direction::Up == dir      ? Event::Up
-                               : Direction::Down == dir    ? Event::Down
-                               : Direction::Fwd == dir     ? Event::Forward
-                               : Direction::Back == dir    ? Event::Back
-                               : Direction::Left == dir    ? Event::Left
-                               : Direction::Right == dir   ? Event::Right
-                               : Direction::RotLeft == dir ? Event::RotLeft
-                                                           : Event::RotRight);
-
-        */
     }
 
     void InputHandler::ReloadConfig() const {;

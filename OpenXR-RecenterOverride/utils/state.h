@@ -8,7 +8,9 @@ namespace openxr_api_layer::utils::state {
     class OverridePosition {
       public:
         bool Init();
-        bool CaptureHmdPosition(XrTime time); 
+        bool CaptureHmdPosition(XrTime time);
+        bool ChangeTranslation(XrVector3f modification);
+        bool ChangeRotation(float radian);
         XrPosef& GetPose();
 
         XrSpace m_StageSpace{XR_NULL_HANDLE};

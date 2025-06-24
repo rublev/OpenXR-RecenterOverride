@@ -109,9 +109,9 @@ namespace openxr_api_layer::utils::inputs {
       public:
         bool Init(const std::string& application);
         void HandleKeyboardInput(XrTime time);
-        void ToggleActive() const;
+        static void ToggleActive();
         void ToggleOverlay() const;
-        void ChangePos(Direction dir) const;
+        static void ChangePos(Direction dir);
         void ReloadConfig() const;
         void SaveConfig(XrTime time, bool forApp) const;
 

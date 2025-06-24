@@ -13,6 +13,7 @@ using namespace log;
 using namespace utils;
 using namespace state;
 using namespace general;
+using namespace xr::math;
 
 bool OverridePosition::Init() {
     // TODO: implement, reset members, initialize
@@ -47,6 +48,32 @@ bool OverridePosition::CaptureHmdPosition(XrTime time) {
         ErrorLog("unable to locate local reference space in stage reference space\n");
     }
     return false;
+}
+
+bool OverridePosition::ChangeTranslation(XrVector3f modification) {
+    TraceLoggingWrite(g_traceProvider,
+                      "ChangeTranslation",
+                      TLArg(modification.z, "Fwd Modification"),
+                      TLArg(-modification.y, "Down Modification"),
+                      TLArg(-modification.x, "Right Modification"));
+
+    const XrPosef adjustment{{Quaternion::Identity()}, modification};
+    m_TargetPose = Pose::Multiply(adjustment, m_TargetPose);
+    TraceLoggingWrite(
+        g_traceProvider, "ChangeTranslation", TLArg(xr::ToString(this->m_TargetPose).c_str(), "Target"));
+    return true;
+}
+
+bool OverridePosition::ChangeRotation(float radian) {
+    TraceLoggingWrite(g_traceProvider, "ChangeRotation", TLArg(radian, "Radian"));
+    XrPosef adjustment{Pose::Identity()};
+    const float direction = radian * (m_UpsideDown ? -1.0f : 1.0f);
+    StoreXrQuaternion(&adjustment.orientation, DirectX::XMQuaternionRotationRollPitchYaw(0.0f, direction, 0.0f));
+    
+   m_TargetPose = Pose::Multiply(adjustment, m_TargetPose);
+    TraceLoggingWrite(
+        g_traceProvider, "ChangeRotation", TLArg(direction, "Direction"), TLArg(xr::ToString(this->m_TargetPose).c_str(), "Target"));
+    return true;
 }
 
 XrPosef& OverridePosition::GetPose() {

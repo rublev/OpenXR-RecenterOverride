@@ -9,10 +9,6 @@ enum class Cfg
     OverlayEnabled,
     PhysicalEarly,
     UpsideDown,
-    Forward,
-    Down,
-    Right,
-    Yaw,
     PosX,
     PosY,
     PosZ,
@@ -66,11 +62,6 @@ class ConfigManager
         {Cfg::PhysicalEarly, {"startup", "physical_early_init"}},
         {Cfg::UpsideDown, {"startup", "upside_down"}},
 
-        {Cfg::Forward, {"relative", "forward"}},
-        {Cfg::Down, {"relative", "down"}},
-        {Cfg::Right, {"relative", "right"}},
-        {Cfg::Yaw, {"relative", "yaw_angle"}},
-
         {Cfg::PosX, {"absolute", "x"}},
         {Cfg::PosY, {"absolute", "y"}},
         {Cfg::PosZ, {"absolute", "z"}},
@@ -98,10 +89,6 @@ class ConfigManager
         {Cfg::KeyReloadConfig, {"input", "reload_config"}}};
 
     std::set<Cfg> m_KeysToSave{
-                               Cfg::Forward,
-                               Cfg::Down,
-                               Cfg::Right,
-                               Cfg::Yaw,
                                Cfg::PosX,
                                Cfg::PosY,
                                Cfg::PosZ,
@@ -109,8 +96,6 @@ class ConfigManager
                                Cfg::PosB,
                                Cfg::PosC,
                                Cfg::PosD};
-
-    std::set<Cfg> m_CorValues{Cfg::PosX, Cfg::PosY, Cfg::PosZ, Cfg::PosA, Cfg::PosB, Cfg::PosC, Cfg::PosD};
 
     std::map<std::string, int> m_ShortCuts{{"BACK", VK_BACK},
                                            {"TAB", VK_TAB},
