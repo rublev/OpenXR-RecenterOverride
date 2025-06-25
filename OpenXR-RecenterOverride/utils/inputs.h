@@ -120,8 +120,8 @@ namespace openxr_api_layer::utils::inputs {
         static void ToggleActive();
         void ToggleOverlay() const;
         void ChangePos(Direction dir);
-        void ReloadConfig() const;
-        void SaveConfig(XrTime time, bool forApp) const;
+        void ReloadConfig(XrTime time);
+        static void SaveConfig(XrTime time, bool forApp);
 
       private:
         bool m_ActivationTriggered{false};

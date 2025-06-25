@@ -1238,7 +1238,7 @@ namespace openxr_api_layer::utils::inputs {
             SaveConfig(time, true);
         }
         if (m_Input.GetKeyState(Cfg::KeyReloadConfig, isRepeat) && !isRepeat) {
-            ReloadConfig();
+            ReloadConfig(time);
         }
     }
 
@@ -1253,6 +1253,7 @@ namespace openxr_api_layer::utils::inputs {
     }
 
     void InputHandler::ToggleOverlay() const {
+        // TODO: implement toggle in layer
         if (GetState()->m_OverlayEnabled) {
             ErrorLog("overlay is deactivated in config file and cannot be activated\n");
             return;
@@ -1291,17 +1292,25 @@ namespace openxr_api_layer::utils::inputs {
                                                            : Event::RotRight);
     }
 
-    void InputHandler::ReloadConfig() const {;
+    void InputHandler::ReloadConfig(XrTime time) {;
         GetState()->m_OverrideActive = false;
         GetState()->m_OverlayActive = false;
+        GetState()->m_OverlayEnabled = true;
+        GetState()->m_OverlayActive = false;
+      
         bool success = GetConfig()->Init(m_Application);
-        // TODO: load pose
+        if (!m_Input.Init()) {
+            success = false;
+        }
+        GetState()->m_Target.Reset();
+        if (!GetState()->m_Target.Init(time)) {
+            success = false;
+        }
         GetAudioOut()->Execute(!success ? Event::Error : Event::Load);
     }
 
-    void InputHandler::SaveConfig(XrTime time, bool forApp) const {
-        // TODO: save pose
-        // SaveReferencePose(time);
+    void InputHandler::SaveConfig(XrTime time, bool forApp) {
+        GetState()->m_Target.SaveTargetPose(time);
         GetConfig()->WriteConfig(forApp);
     }
 

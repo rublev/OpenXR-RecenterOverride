@@ -7,17 +7,22 @@ namespace openxr_api_layer::utils::state {
 
     class OverridePosition {
       public:
-        bool Init();
+        bool Init(XrTime time);
+        void Reset();
         bool CaptureHmdPosition(XrTime time);
+        bool SaveTargetPose(const XrTime time) const;
+        bool LoadTargetPose(const XrTime time);
         bool ChangeTranslation(XrVector3f modification);
         bool ChangeRotation(float radian);
-        XrPosef& GetPose();
-
+        
+        XrPosef m_Pose{xr::math::Pose::Identity()};
         XrSpace m_StageSpace{XR_NULL_HANDLE};
+        XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
 
     private:
-        XrPosef m_StageToLocal{xr::math::Pose::Identity()};
-        XrPosef m_TargetPose{xr::math::Pose::Identity()};
+        bool GetStageToLocalSpace(const XrTime time, XrPosef& pose) const;
+
+        bool m_Initialized{false};
         bool m_UpsideDown{false};
     };
 
@@ -27,7 +32,6 @@ namespace openxr_api_layer::utils::state {
         bool m_OverlayEnabled{true};
         bool m_OverlayActive{false};
         OverridePosition m_Target;
-        XrSpace m_ReferenceSpace{XR_NULL_HANDLE};
         XrSpace m_ViewSpace{XR_NULL_HANDLE};
     };
 } // namespace openxr_api_layer::utils::state

@@ -96,7 +96,6 @@ namespace openxr_api_layer {
                 Log(fmt::format("{} layer will be bypassed\n", LayerName));
                 return XR_SUCCESS;
             }
-            GetState()->m_Target.Init();
 
             GetInput()->Init(createInfo->applicationInfo.applicationName);
 
@@ -194,7 +193,7 @@ namespace openxr_api_layer {
                 constexpr XrReferenceSpaceCreateInfo referenceSpaceCreateInfo{
                     XR_TYPE_REFERENCE_SPACE_CREATE_INFO, nullptr, XR_REFERENCE_SPACE_TYPE_LOCAL, Pose::Identity()};
                 if (const XrResult refResult =
-                        xrCreateReferenceSpace(*session, &referenceSpaceCreateInfo, &GetState()->m_ReferenceSpace);
+                        xrCreateReferenceSpace(*session, &referenceSpaceCreateInfo, &GetState()->m_Target.m_ReferenceSpace);
                     XR_FAILED(refResult)) {
                     ErrorLog(
                         "%s: unable to create reference local space: %s\n", __FUNCTION__, xr::ToCString(refResult));
@@ -244,7 +243,7 @@ namespace openxr_api_layer {
                 } else if (XR_REFERENCE_SPACE_TYPE_LOCAL == createInfo->referenceSpaceType) {
                     Log("creation of local reference space detected: %u\n", *space);
                     DebugLog("local pose: %s\n", xr::ToString(createInfo->poseInReferenceSpace).c_str());
-                    GetState()->m_ReferenceSpace = *space;
+                    GetState()->m_Target.m_ReferenceSpace = *space;
                 }
             }
             TraceLoggingWrite(g_traceProvider, "xrCreateReferenceSpace", TLPArg(*space, "Space"));
@@ -304,10 +303,11 @@ namespace openxr_api_layer {
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     m_OriginalEyePose.push_back(views[i].pose);
                 }
-                
+
+                Log("using target pose: %s\n", xr::ToString(GetState()->m_Target.m_Pose).c_str());
                 for (uint32_t i = 0; i < *viewCountOutput; i++) {
                     // apply manipulation
-                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, GetState()->m_Target.GetPose());
+                    views[i].pose = Pose::Multiply(m_EyeOffsets[i].pose, GetState()->m_Target.m_Pose);
 
                     TraceLoggingWrite(g_traceProvider,
                                       "xrLocateViews",
@@ -561,6 +561,9 @@ namespace openxr_api_layer {
                 }
 
             }
+
+            // Initialize target position
+            GetState()->m_Target.Init(frameEndInfo->displayTime);
 
             // Handle keyboard input
             GetInput()->HandleKeyboardInput(frameEndInfo->displayTime);
