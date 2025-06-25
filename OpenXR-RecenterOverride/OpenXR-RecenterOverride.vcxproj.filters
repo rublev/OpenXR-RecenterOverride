@@ -15,6 +15,9 @@
     <Filter Include="Utilities">
       <UniqueIdentifier>{6373cac3-099d-4c47-8bd7-9127fde36131}</UniqueIdentifier>
     </Filter>
+    <Filter Include="Sounds">
+      <UniqueIdentifier>{36e606a5-75e3-4966-ba1c-5eb8495fbea3}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h">
@@ -52,6 +55,9 @@
     </ClInclude>
     <ClInclude Include="utils\state.h">
       <Filter>Utilities</Filter>
+    </ClInclude>
+    <ClInclude Include="resource.h">
+      <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
@@ -108,5 +114,49 @@
     <None Include="OpenXR-RecenterOverride.json" />
     <None Include="packages.config" />
     <None Include="module.def" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Sounds.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Media Include="sounds\activated.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\back.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\calibrated.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\down.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\error.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\forward.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\left.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\loaded.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\right.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\rot_left.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\rot_right.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\saved.wav">
+      <Filter>Sounds</Filter>
+    </Media>
+    <Media Include="sounds\up.wav">
+      <Filter>Sounds</Filter>
+    </Media>
   </ItemGroup>
 </Project>

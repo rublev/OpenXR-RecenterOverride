@@ -35,6 +35,7 @@ namespace {
     using namespace general;
     using namespace state;
     using namespace inputs;
+    using namespace feedback;
     using namespace xr::math;
 
     struct FrameworkActions {
@@ -1175,6 +1176,7 @@ namespace openxr_api_layer::utils::inputs {
     void InputHandler::HandleKeyboardInput(const XrTime time) {
         bool isRepeat{false};
         if (m_Input.GetKeyState(Cfg::KeyActivate, isRepeat) && !isRepeat) {
+            GetAudioOut()->Execute(feedback::Event::Recenter);
             m_ActivationTriggered = true;
         }
         if (m_Input.GetKeyState(Cfg::KeyForward, isRepeat)) {
@@ -1226,7 +1228,6 @@ namespace openxr_api_layer::utils::inputs {
         if (m_Input.GetKeyState(Cfg::KeyCapture, isRepeat) && !isRepeat) {
             GetState()->m_Target.CaptureHmdPosition(time);
         }
-
         if (m_Input.GetKeyState(Cfg::KeyOverlay, isRepeat) && !isRepeat) {
             ToggleOverlay();
         }
@@ -1280,6 +1281,14 @@ namespace openxr_api_layer::utils::inputs {
             const float angle = amountModifier * (Direction::RotRight == dir ? -angleToRadian : angleToRadian);
             GetState()->m_Target.ChangeRotation(angle);
         }
+        GetAudioOut()->Execute(Direction::Up == dir      ? Event::Up
+                               : Direction::Down == dir    ? Event::Down
+                               : Direction::Fwd == dir     ? Event::Forward
+                               : Direction::Back == dir    ? Event::Back
+                               : Direction::Left == dir    ? Event::Left
+                               : Direction::Right == dir   ? Event::Right
+                               : Direction::RotLeft == dir ? Event::RotLeft
+                                                           : Event::RotRight);
     }
 
     void InputHandler::ReloadConfig() const {;
@@ -1287,7 +1296,7 @@ namespace openxr_api_layer::utils::inputs {
         GetState()->m_OverlayActive = false;
         bool success = GetConfig()->Init(m_Application);
         // TODO: load pose
-        //GetAudioOut()->Execute(!success ? Event::Error : Event::Load);
+        GetAudioOut()->Execute(!success ? Event::Error : Event::Load);
     }
 
     void InputHandler::SaveConfig(XrTime time, bool forApp) const {

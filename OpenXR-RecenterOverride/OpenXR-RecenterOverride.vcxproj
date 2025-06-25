@@ -160,6 +160,7 @@ copy $(SolutionDir)\assets\cursor.png $(OutDir)
     <ClInclude Include="framework\util.h" />
     <ClInclude Include="layer.h" />
     <ClInclude Include="pch.h" />
+    <ClInclude Include="resource.h" />
     <ClInclude Include="utils\config.h" />
     <ClInclude Include="utils\general.h" />
     <ClInclude Include="utils\graphics.h" />
@@ -195,6 +196,24 @@ copy $(SolutionDir)\assets\cursor.png $(OutDir)
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</DeploymentContent>
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</DeploymentContent>
     </None>
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Sounds.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Media Include="sounds\activated.wav" />
+    <Media Include="sounds\back.wav" />
+    <Media Include="sounds\calibrated.wav" />
+    <Media Include="sounds\down.wav" />
+    <Media Include="sounds\error.wav" />
+    <Media Include="sounds\forward.wav" />
+    <Media Include="sounds\left.wav" />
+    <Media Include="sounds\loaded.wav" />
+    <Media Include="sounds\right.wav" />
+    <Media Include="sounds\rot_left.wav" />
+    <Media Include="sounds\rot_right.wav" />
+    <Media Include="sounds\saved.wav" />
+    <Media Include="sounds\up.wav" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

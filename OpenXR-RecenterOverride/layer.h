@@ -15,6 +15,9 @@ namespace openxr_api_layer {
     // Singleton accessor.
     OpenXrApi* GetInstance();
 
+    // The handle of the dll
+    extern HMODULE dllModule;
+
     // The path where the DLL is loaded from (eg: to load data files).
     extern std::filesystem::path dllHome;
 

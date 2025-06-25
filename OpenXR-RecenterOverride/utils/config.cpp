@@ -301,7 +301,8 @@ void ConfigManager::WriteConfig(const bool forApp)
             ErrorLog("%s: key not found in key map: %d\n", __FUNCTION__, key);
         }
     }
-    Log("current configuration %saved to %s\n", error ? "could not be " : "", m_ApplicationIni.c_str());
+    Log("current configuration %ssaved to %s\n", error ? "could not be " : "", m_ApplicationIni.c_str());
+    GetAudioOut()->Execute(!error ? feedback::Event::Save : feedback::Event::Error);
 }
 
 std::unique_ptr<ConfigManager> g_config = nullptr;

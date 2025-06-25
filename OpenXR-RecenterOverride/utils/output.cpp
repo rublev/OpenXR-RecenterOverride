@@ -3,6 +3,10 @@
 
 #include "outputs.h"
 #include "log.h"
+#include <playsoundapi.h>
+
+#include "layer.h"
+#include "resource.h"
 
 using namespace openxr_api_layer;
 using namespace log;
@@ -31,6 +35,7 @@ void KeyboardOutput::SendRecenterCommand() const {
 
         if (inputs.size() != SendInput(static_cast<unsigned int>(inputs.size()), inputs.data(), sizeof(INPUT))) {
             ErrorLog("%s: unable to call SendInput: %s\n", __FUNCTION__, LastErrorMsg());
+            GetAudioOut()->Execute(feedback::Event::Error);
         }
         GetState()->m_Action = CurrentAction::WaitForRecenter;
     }
@@ -93,4 +98,55 @@ INPUT KeyboardOutput::GenerateInput(const std::pair<unsigned, bool>& scanCode, c
         input.ki.dwFlags |= KEYEVENTF_KEYUP;
     }
     return input;
+}
+
+#include <playsoundapi.h>
+
+
+namespace feedback {
+    bool AudioOut::Init() {
+        m_SoundResources[Event::Error] = WAV_ERROR;
+        m_SoundResources[Event::Load] = WAV_LOADED;
+        m_SoundResources[Event::Save] = WAV_SAVED;
+        m_SoundResources[Event::Recenter] = WAV_RECENTER;
+        m_SoundResources[Event::Captured] = WAV_CAPTURED;
+        m_SoundResources[Event::Up] = WAV_UP;
+        m_SoundResources[Event::Down] = WAV_DOWN;
+        m_SoundResources[Event::Forward] = WAV_FORWARD;
+        m_SoundResources[Event::Back] = WAV_BACK;
+        m_SoundResources[Event::Left] = WAV_LEFT;
+        m_SoundResources[Event::Right] = WAV_RIGHT;
+        m_SoundResources[Event::RotLeft] = WAV_ROT_LEFT;
+        m_SoundResources[Event::RotRight] = WAV_ROT_RIGHT;
+
+        return true;
+    }
+
+    void AudioOut::Execute(const Event feedback) {
+        const auto soundResource = m_SoundResources.find(feedback);
+        if (m_SoundResources.end() != soundResource) {
+            if (!PlaySound(nullptr, 0, 0) || !PlaySound(MAKEINTRESOURCE(soundResource->second),
+                                                        openxr_api_layer::dllModule,
+                                                        SND_RESOURCE | SND_ASYNC))
+
+            {
+                ErrorLog("%s: unable to play sound (%d : % d): %s\n",
+                         __FUNCTION__,
+                         soundResource->first,
+                         soundResource->second,
+                         LastErrorMsg().c_str());
+            }
+        } else {
+            ErrorLog("%s: unknown feedback identifier: %d\n", __FUNCTION__, feedback);
+        }
+    }
+} // namespace Feedback
+
+std::unique_ptr<feedback::AudioOut> g_AudioOut = nullptr;
+
+feedback::AudioOut* GetAudioOut() {
+    if (!g_AudioOut) {
+        g_AudioOut = std::make_unique<feedback::AudioOut>();
+    }
+    return g_AudioOut.get();
 }

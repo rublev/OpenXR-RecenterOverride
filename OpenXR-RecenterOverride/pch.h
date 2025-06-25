@@ -43,6 +43,8 @@ using namespace std::chrono_literals;
 
 using Microsoft::WRL::ComPtr;
 
+#pragma comment(lib, "winmm.lib")
+
 // Graphics APIs.
 #include <dxgiformat.h>
 #ifdef XR_USE_GRAPHICS_API_D3D11

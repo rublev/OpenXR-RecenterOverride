@@ -40,13 +40,14 @@ bool OverridePosition::CaptureHmdPosition(XrTime time) {
             TraceLoggingWrite(g_traceProvider,
                               "CaptureHmdPosition",
                               TLArg(xr::ToString(GetState()->m_Target.GetPose()).c_str(), "Hmd Pose"));
+            GetAudioOut()->Execute(feedback::Event::Captured);
             return true;
         }
         ErrorLog("pose of hmd in reference space not valid. locationFlags: %d\n", location.locationFlags);
-
     } else {
-        ErrorLog("unable to locate local reference space in stage reference space\n");
+        ErrorLog("unable to locate view space in local reference space\n");
     }
+    GetAudioOut()->Execute(feedback::Event::Error);
     return false;
 }
 
