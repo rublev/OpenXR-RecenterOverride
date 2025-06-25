@@ -23,12 +23,21 @@ namespace openxr_api_layer::log {
 
         // Utility logging function.
         void InternalLog(const char* fmt, va_list va) {
-            const std::time_t now = std::time(nullptr);
+            SYSTEMTIME lt;
+            GetLocalTime(&lt);
 
             char buf[1024];
-            size_t offset = std::strftime(buf, sizeof(buf), "%Y-%m-%d %H:%M:%S %z: ", std::localtime(&now));
+            const size_t offset = sprintf(buf,
+                                    "%d-%02d-%02d %02d:%02d:%02d.%03d: ",
+                                    lt.wYear,
+                                    lt.wMonth,
+                                    lt.wDay,
+                                    lt.wHour,
+                                    lt.wMinute,
+                                    lt.wSecond,
+                                    lt.wMilliseconds);
+
             vsnprintf_s(buf + offset, sizeof(buf) - offset, _TRUNCATE, fmt, va);
-            OutputDebugStringA(buf);
             if (logStream.is_open()) {
                 logStream << buf;
                 logStream.flush();
@@ -43,11 +52,11 @@ namespace openxr_api_layer::log {
         va_end(va);
     }
 
-    void ErrorLog(const char* fmt, ...) {
+   void ErrorLog(const char* fmt, ...) {
         if (g_globalErrorCount++ < k_maxLoggedErrors) {
             va_list va;
             va_start(va, fmt);
-            InternalLog(fmt, va);
+            InternalLog((std::string("error - ") + fmt).c_str(), va);
             va_end(va);
             if (g_globalErrorCount == k_maxLoggedErrors) {
                 Log("Maximum number of errors logged. Going silent.");
