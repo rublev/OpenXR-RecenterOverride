@@ -84,10 +84,14 @@ namespace openxr_api_layer {
                               TLArg(createInfo->createFlags, "CreateFlags"));
             Log(fmt::format("Application: {}\n", createInfo->applicationInfo.applicationName));
 
-            GetAudioOut()->Init();
-
             // Here there can be rules to disable the API layer entirely (based on applicationName for example).
-            GetConfig()->Init(createInfo->applicationInfo.applicationName);
+            const bool configSuccess = GetConfig()->Init(createInfo->applicationInfo.applicationName);
+
+            // initialize for audible feedback on config read-in
+            GetAudioOut()->Init();
+            if (!configSuccess)
+                GetAudioOut()->Execute(feedback::Event::Error);
+           
             bool enabled{false};
             GetConfig()->GetBool(Cfg::Enabled, enabled);
             m_bypassApiLayer = !enabled;

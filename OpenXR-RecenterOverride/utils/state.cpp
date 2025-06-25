@@ -88,7 +88,7 @@ bool OverridePosition::LoadTargetPose(const XrTime time) {
     }
 
     XrPosef refPose;
-    auto ReadValue = [&success](const Cfg key, float& value) {
+    auto ReadValue = [&success](Cfg key, float& value) {
         if (!GetConfig()->GetFloat(key, value)) {
             success = false;
         }

@@ -1297,15 +1297,17 @@ namespace openxr_api_layer::utils::inputs {
         GetState()->m_OverlayActive = false;
         GetState()->m_OverlayEnabled = true;
         GetState()->m_OverlayActive = false;
-      
+
+        
         bool success = GetConfig()->Init(m_Application);
-        if (!m_Input.Init()) {
+        if (!GetAudioOut()->Init())
             success = false;
-        }
+        if (!m_Input.Init()) 
+            success = false;
         GetState()->m_Target.Reset();
-        if (!GetState()->m_Target.Init(time)) {
+        if (!GetState()->m_Target.Init(time)) 
             success = false;
-        }
+        
         GetAudioOut()->Execute(!success ? Event::Error : Event::Load);
     }
 

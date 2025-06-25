@@ -105,6 +105,9 @@ INPUT KeyboardOutput::GenerateInput(const std::pair<unsigned, bool>& scanCode, c
 
 namespace feedback {
     bool AudioOut::Init() {
+        const bool success = GetConfig()->GetBool(Cfg::AudioEnabled, m_Enabled);
+        Log("audible feedback %sabled", m_Enabled ? "en" : "dis");
+
         m_SoundResources[Event::Error] = WAV_ERROR;
         m_SoundResources[Event::Load] = WAV_LOADED;
         m_SoundResources[Event::Save] = WAV_SAVED;
@@ -119,12 +122,13 @@ namespace feedback {
         m_SoundResources[Event::RotLeft] = WAV_ROT_LEFT;
         m_SoundResources[Event::RotRight] = WAV_ROT_RIGHT;
 
-        return true;
+        return success;
     }
 
     void AudioOut::Execute(const Event feedback) {
-        const auto soundResource = m_SoundResources.find(feedback);
-        if (m_SoundResources.end() != soundResource) {
+        if (!m_Enabled)
+            return;
+        if (const auto soundResource = m_SoundResources.find(feedback); m_SoundResources.end() != soundResource) {
             if (!PlaySound(nullptr, 0, 0) || !PlaySound(MAKEINTRESOURCE(soundResource->second),
                                                         openxr_api_layer::dllModule,
                                                         SND_RESOURCE | SND_ASYNC))

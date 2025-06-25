@@ -39,7 +39,7 @@ namespace feedback {
         void Execute(Event feedback);
 
       private:
-        // TODO: add config key to deactivate
+        bool m_Enabled = true;
         std::map<Event, int> m_SoundResources{};
     };
 
