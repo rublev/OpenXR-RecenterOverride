@@ -124,9 +124,6 @@ bool OverridePosition::ChangeTranslation(XrVector3f modification) {
                       TLArg(-modification.x, "Right Modification"));
 
     XrPosef adjustment{{Quaternion::Identity()}, modification};
-    if (m_UpsideDown) {
-        adjustment.position.y = -adjustment.position.y;
-    }
     m_Pose = Pose::Multiply(adjustment, m_Pose);
     TraceLoggingWrite(
         g_traceProvider, "ChangeTranslation", TLArg(xr::ToString(this->m_Pose).c_str(), "Target"));

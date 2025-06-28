@@ -1,0 +1,6 @@
+OpenXR-RecenterOverride Changelog
+
+Version 0.1.0
+	
+	Initial Release
+	- Saving/loading target position disabled
