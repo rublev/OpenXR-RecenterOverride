@@ -106,7 +106,7 @@ INPUT KeyboardOutput::GenerateInput(const std::pair<unsigned, bool>& scanCode, c
 namespace feedback {
     bool AudioOut::Init() {
         const bool success = GetConfig()->GetBool(Cfg::AudioEnabled, m_Enabled);
-        Log("audible feedback %sabled", m_Enabled ? "en" : "dis");
+        Log("audible feedback %sabled\n", m_Enabled ? "en" : "dis");
 
         m_SoundResources[Event::Error] = WAV_ERROR;
         m_SoundResources[Event::Load] = WAV_LOADED;
