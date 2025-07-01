@@ -40,7 +40,7 @@ Limitations:
 ## Contact
 On explicit user request you can also sponsor the project via [GitHub Sponsors](https://github.com/sponsors/rublev?o=esb)
 
-## Install
+## Installation
 
 ### Run installer executable
 Just double click the installation executable called `Install_OpenXR-RecenterOverride_<current_version>.exe` and follow the instructions.
@@ -95,28 +95,28 @@ What you can modify in a configuration file:
 **Note that all keys and values in the configuration file(s) are case sensitive. That means all [keyboard shortcuts](#list-of-keyboard-bindings) must only contain capital letters, numbers and/or underscores**
 
 ### Sections in configuration file
-`[startup]`: modify OXRRO's behavior on application start, e.g. disable a specific feature by setting the corresponding key to 0. 
+- `[startup]`: modify OXRRO's behavior on application start, e.g. disable a specific feature by setting the corresponding key to 0. 
   - `enabled`: you can disable all functionality globally or for a single application. Note that you cannot enable a single application if the software is disabled globally in the default config file. Modifying this setting requires an application restart.
   - `audio_enabled`: you can disable the voice prompts confirming activating a keyboard shortcut or signaling an error. Changing this value only requires a reload of configuration.
-  - `apply_on_manipulation`: initialization of physical tracker (motion controller or vive tracker) on startup can be skipped (e.g. if you're using a virtual tracker). Modifying this setting requires an application restart.
+  - `apply_on_manipulation`: controls whether or not the new target position is directly applied after manipulating it (moving, rotating or capturing hmd position).
   - `upside_down`: turn in-game coordinate system upside down by rotating it 180 degrees around the 'forward' axis. Necessary for correct orientation of target position and manipulation in some games (automatically set for iRacing). Changing this value requires the VR session to be restarted.
-`[output]`: configure the shortcut used to interact with the game. Separate multiple keys by using + without any whitespaces in between
+- `[output]`: configure the shortcut used to interact with the game. Separate multiple keys by using + without any whitespaces in between
   - `recenter`: key combination used to trigger in-game view recenter, needs to match the game configuration
-`[input]`: change the key combinations used to interact with oxrro. Separate multiple keys by using + without any whitespaces in between
-  -`capture`: set the target position to reflect the current hmd pose. Note that any rotation of the hmd on pitch or roll is ignored.
-  -`apply`: apply target position
-  -`forward`,`back`,`up`,`down`,`right`,`left`: move the target position in the according direction by 1mm
-  -`rotate_right`,`rotate_left`: rotate the forward vector of the target position by 1/10th of a degree
-  -`fast_modifier`: press/hold this key in addition to one of the 6 manipulation keys above to move/rotate 10mm or 1 degree respectively
-  -`toggle_overlay`: not yet implemented
-  -`save_config`: save target position into global config file
-  -`save_config_app`: save target position into application specific config file
-  -`reload_config`: 
-`[target]`: holds the target position loaded at startup or configuration reload. Note that manual manipulation is not recommended!
-  -`x`,`y`,`z`: hold the position within vr playspace
-  -`a`,`b`,`c`,`d`: hold the values of the quaternion representing the forward vector orientation
+- `[input]`: change the key combinations used to interact with oxrro. Separate multiple keys by using + without any whitespaces in between
+  - `capture`: set the target position to reflect the current hmd pose. Note that any rotation of the hmd on pitch or roll is ignored.
+  - `apply`: apply the current target position
+  - `forward`,`back`,`up`,`down`,`right`,`left`: move the target position in the according direction by 1mm
+  - `rotate_right`,`rotate_left`: rotate the forward vector of the target position by 1/10th of a degree
+  - `fast_modifier`: press/hold this key in addition to one of the 6 manipulation keys above to move/rotate 10mm or 1 degree respectively
+  - `toggle_overlay`: not yet implemented
+  - `save_config`: save target position into global config file
+  - `save_config_app`: save target position into application specific config file
+  - `reload_config`: 
+- `[target]`: holds the target position loaded at startup or configuration reload. Note that manual manipulation is not recommended!
+  - `x`,`y`,`z`: hold the position within vr playspace
+  - `a`,`b`,`c`,`d`: hold the values of the quaternion representing the forward vector orientation
 
-### Logging
+## Logging
 The recenter override layers logs rudimentary information and errors in a text file located at **...\Users\<Your_Username>\AppData\Local\OpenXR-RecenterOverride\OpenXR-RecenterOverride.log**. After unexpected behavior or a crash you can check that file for abnormalities or error reports.
 
 If you encounter repeatable bugs or crashes you can use the Windows Performance Recorder Profile (WPRP) trace-logging in combination with the configuration contained within `scripts\Trace_OpenXR-RecenterOverride.wprp` to create a more detailed protocol.
