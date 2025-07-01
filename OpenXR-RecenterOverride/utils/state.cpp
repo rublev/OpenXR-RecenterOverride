@@ -80,6 +80,8 @@ bool OverridePosition::SaveTargetPose(const XrTime time) const {
 }
 
 bool OverridePosition::LoadTargetPose(const XrTime time) {
+    Log("loading of target pose from config file is disabled. Defaulting to identity pose\n");
+    return true;
     bool success = true;
     XrPosef stageToLocal{Pose::Identity()};
     if (success && !GetStageToLocalSpace(time, stageToLocal)) {
