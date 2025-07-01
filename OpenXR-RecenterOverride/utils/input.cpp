@@ -1271,9 +1271,9 @@ namespace openxr_api_layer::utils::inputs {
             const XrVector3f direction{Direction::Left == dir    ? amount
                                        : Direction::Right == dir ? -amount
                                                                  : 0.0f,
-                                       Direction::Up == dir     ? amount
-                                       : Direction::Down == dir ? -amount
-                                                                : 0.0f,
+                                       Direction::Down == dir ? amount
+                                       : Direction::Up == dir ? -amount
+                                                              : 0.0f,
                                        Direction::Fwd == dir    ? amount
                                        : Direction::Back == dir ? -amount
                                                                 : 0.0f};
