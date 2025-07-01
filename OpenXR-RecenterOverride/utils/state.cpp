@@ -80,8 +80,6 @@ bool OverridePosition::SaveTargetPose(const XrTime time) const {
 }
 
 bool OverridePosition::LoadTargetPose(const XrTime time) {
-    Log("loading of target pose from config file is disabled. Defaulting to identity pose\n");
-    return true;
     bool success = true;
     XrPosef stageToLocal{Pose::Identity()};
     if (success && !GetStageToLocalSpace(time, stageToLocal)) {
@@ -111,6 +109,8 @@ bool OverridePosition::LoadTargetPose(const XrTime time) {
     if (success)
         Log("target pose successfully loaded from config file\n");
     TraceLoggingWrite(g_traceProvider, "LoadReferencePose", TLArg(xr::ToString(refPose).c_str(), "LoadedPose"));
+    Log("loading of target pose from config file is disabled. Defaulting to identity pose\n");
+    refPose = Pose::Identity();
     m_Pose = Pose::Multiply(refPose, stageToLocal);
     Log("target pose set: %s\n", xr::ToString(m_Pose).c_str());
     TraceLoggingWrite(g_traceProvider, "LoadReferencePose", TLArg(xr::ToString(m_Pose).c_str(), "TargetPose"));
