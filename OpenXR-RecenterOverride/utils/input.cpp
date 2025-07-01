@@ -1130,7 +1130,7 @@ namespace openxr_api_layer::utils::inputs {
 
     bool KeyboardInput::Init() {
         bool success = true;
-        const std::set<Cfg> activities{Cfg::KeyActivate,
+        const std::set<Cfg> activities{Cfg::KeyApply,
                                        Cfg::KeyCapture,
                                        Cfg::KeyForward,
                                        Cfg::KeyBack,
@@ -1175,7 +1175,7 @@ namespace openxr_api_layer::utils::inputs {
 
     void InputHandler::HandleKeyboardInput(const XrTime time) {
         bool isRepeat{false};
-        if (m_Input.GetKeyState(Cfg::KeyActivate, isRepeat) && !isRepeat) {
+        if (m_Input.GetKeyState(Cfg::KeyApply, isRepeat) && !isRepeat) {
             GetAudioOut()->Execute(feedback::Event::Recenter);
             m_ActivationTriggered = true;
         }
@@ -1215,7 +1215,7 @@ namespace openxr_api_layer::utils::inputs {
             GetState()->m_Target.CaptureHmdPosition(time);
             m_ActivationTriggered = m_RecenterOnManipulation;
         }
-        if (m_ActivationTriggered && m_Input.AreAllKeysReleased(Cfg::KeyActivate) &&
+        if (m_ActivationTriggered && m_Input.AreAllKeysReleased(Cfg::KeyApply) &&
             m_Input.AreAllKeysReleased(Cfg::KeyForward) && m_Input.AreAllKeysReleased(Cfg::KeyBack) &&
             m_Input.AreAllKeysReleased(Cfg::KeyUp) && m_Input.AreAllKeysReleased(Cfg::KeyDown) &&
             m_Input.AreAllKeysReleased(Cfg::KeyRight) && m_Input.AreAllKeysReleased(Cfg::KeyLeft) &&

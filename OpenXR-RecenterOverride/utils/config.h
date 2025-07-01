@@ -17,7 +17,7 @@ enum class Cfg
     PosD,
     KeyRecenter,
     KeyCapture,
-    KeyActivate,
+    KeyApply,
     KeyForward,
     KeyBack,
     KeyUp,
@@ -59,7 +59,7 @@ class ConfigManager
         {Cfg::Enabled, {"startup", "enabled"}},
         {Cfg::AudioEnabled, {"startup", "audio_enabled"}},
 
-        {Cfg::OnManipulation, {"startup", "recenter_on_manipulation"}},
+        {Cfg::OnManipulation, {"startup", "apply_on_manipulation"}},
         {Cfg::UpsideDown, {"startup", "upside_down"}},
 
         {Cfg::PosX, {"target", "x"}},
@@ -73,7 +73,7 @@ class ConfigManager
         {Cfg::KeyRecenter, {"output", "recenter"}},
 
         {Cfg::KeyCapture, {"input", "capture"}},
-        {Cfg::KeyActivate, {"input", "activate"}},
+        {Cfg::KeyApply, {"input", "apply"}},
         {Cfg::KeyForward, {"input", "forward"}},
         {Cfg::KeyBack, {"input", "back"}},
         {Cfg::KeyUp, {"input", "up"}},

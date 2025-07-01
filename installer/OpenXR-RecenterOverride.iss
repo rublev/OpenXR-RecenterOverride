@@ -37,11 +37,14 @@ SetupLogging=yes
 UsedUserAreasWarning=no
 
 [Files]
-Source: "{#SolutionDir}\configuration\{#AppName}.ini"; DestDir: "{localappdata}\{#AppName}"; Flags: onlyifdoesntexist uninsneveruninstall
-Source: "{#SolutionDir}\scripts\Tracing.wprp"; DestDir: "{app}"; Flags: ignoreversion
+
 Source: "{#SolutionDir}\bin\x64\Release\XR_APILAYER_NOVENDOR_recenter_override.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SolutionDir}\{#AppName}\{#AppName}.json"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#SolutionDir}\assets\cursor.png"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SolutionDir}\configuration\{#AppName}.ini"; DestDir: "{localappdata}\{#AppName}"; Flags: onlyifdoesntexist uninsneveruninstall
+Source: "{#SolutionDir}\userguide\{#AppName}_User_Guide.html"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#SolutionDir}\userguide\{#AppName}_User_Guide.html"; DestDir: "{localappdata}\{#AppName}"; Flags: ignoreversion
+Source: "{#SolutionDir}\scripts\Tracing.wprp"; DestDir: "{app}"; Flags: ignoreversion
 
 [Registry]
 Root: HKLM; Subkey: "SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit"; ValueName: "{app}\{#AppName}.json"; ValueType: dword; ValueData: 0; Flags: createvalueifdoesntexist uninsdeletevalue 
@@ -50,23 +53,14 @@ Root: HKLM; Subkey: "SOFTWARE\Khronos\OpenXR\1\ApiLayers\Implicit"; ValueName: "
 ; [startup]
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "startup"; Key: "enabled"; String: "1"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "startup"; Key: "audio_enabled"; String: "1"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "startup"; Key: "recenter_on_manipulation"; String: "1"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "startup"; Key: "apply_on_manipulation"; String: "1"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "startup"; Key: "upside_down"; String: "0"; Flags: createkeyifdoesntexist
-
-; [target]
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "x"; String: "0.0"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "y"; String: "0.0"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "z"; String: "0.0"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "a"; String: "0.0"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "b"; String: "0.0"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "c"; String: "0.0"; Flags: createkeyifdoesntexist
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "d"; String: "0.0"; Flags: createkeyifdoesntexist
 
 ; [output]
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "output"; Key: "recenter"; String: "HOME"; Flags: createkeyifdoesntexist
 
 ; [input]
-Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "activate"; String: "NUMDECIMAL"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "apply"; String: "NUMDECIMAL"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "capture"; String: "CTRL+DEL"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "forward"; String: "NUM8"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "back"; String: "NUM5"; Flags: createkeyifdoesntexist
@@ -81,6 +75,15 @@ Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "to
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "save_config"; String: "CTRL+SHIFT+S"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "save_config_app"; String: "CTRL+SHIFT+G"; Flags: createkeyifdoesntexist
 Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "input"; Key: "reload_config"; String: "CTRL+SHIFT+L"; Flags: createkeyifdoesntexist
+
+; [target]
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "x"; String: "0.0"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "y"; String: "0.0"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "z"; String: "0.0"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "a"; String: "0.0"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "b"; String: "0.0"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "c"; String: "0.0"; Flags: createkeyifdoesntexist
+Filename: "{localappdata}\{#AppName}\{#AppName}.ini"; Section: "target"; Key: "d"; String: "0.0"; Flags: createkeyifdoesntexist
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
@@ -295,11 +298,12 @@ begin
   end;
   if(CurStep = ssPostInstall) then 
   begin
-    // ReorderApiLayerRegEntries();
+    ReorderApiLayerRegEntries();
 		// Modify uninstall registry entries to add "/log" parameter to force creation of log
     UninstallSubKeyName  := 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{#AppId}_is1';
     AppendStringToRegValue(HKLM, UninstallSubKeyName, 'UninstallString', ' /log');
     AppendStringToRegValue(HKLM, UninstallSubKeyName, 'QuietUninstallString', ' /log');
+    OpenUserGuide();
   end;
 end;
 

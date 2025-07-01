@@ -1,0 +1,560 @@
+﻿<!doctype html>
+<!-- to be used with visual studio extension 'markup editor' for auto html generation -->
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, minimal-ui">
+	<style>
+		html {
+		  font-size: 18px;
+		  max-width: 100%;
+		}
+		body {
+			box-sizing: border-box;
+			min-width: 200px;
+			max-width: 1200px;
+			margin: 0 auto;
+			color: #444;
+			font-family:  "Segoe UI",Helvetica,Arial,sans-serif;
+			font-weight: 300;
+			line-height: 1.45;
+			padding: .25rem;
+		}
+
+		h1,
+		h2,
+		h3,
+		h4,
+		h5,
+		h6 {
+		  font-family: Helvetica, sans-serif;
+		}
+
+		h1,
+		h2 {
+		  border-bottom: 2px solid #fafafa;
+		  margin-bottom: 1.15rem;
+		  padding-bottom: .5rem;
+		  text-align: center;
+		  border-bottom: 1px solid #21262d;
+		}
+	</style>
+	<title>OpenXR Recenter Override</title>
+</head>
+<body>
+	<content><h1 id="openxr-recenter-override">OpenXR Recenter Override</h1>
+<p><strong>DISCLAIMER: This software is distributed as-is, without any warranties or conditions of any kind. Use at your own risks!</strong></p>
+<p>Version: 0.1.0</p>
+<p><strong>This document contains instructions on how to use OpenXR recenter override <a href="https://www.khronos.org/registry/OpenXR/specs/1.0/html/xrspec.html#api-layers">API layer</a>.</strong></p>
+<h2 id="purpose-of-openxr-recenter-override">Purpose of OpenXR recenter override</h2>
+<p>The position inside your cockpit you're in when running a sim in virtual reality is a crucial part in player immersion. Most VR-enabled games offer the possibility to recenter the in-game view on pressing a button, some even allow shifting the position afterwards. But both these possibilities are usually lacking the required precision to reproducibly line up a physical sim rig exactly with the virtual cockpit.
+OpenXR recenter override (OXRRO) project offers the means to adjust the neutral position on mm scale for translation and to a tenth of a degree on the yaw axis. You can also save your current neutral position in order to load and reuse it in upcoming sessions.</p>
+<p>Limitations:</p>
+<ul>
+<li>The recenter override API Layer is made for Windows 64-bit only.</li>
+<li>The software (obviously) only works with VR/AR applications using an OpenXR runtime implementation.</li>
+</ul>
+<h2 id="contact">Contact</h2>
+<p>On explicit user request you can also sponsor the project via <a href="https://github.com/sponsors/rublev?o=esb">GitHub Sponsors</a></p>
+<h2 id="install">Install</h2>
+<h3 id="run-installer-executable">Run installer executable</h3>
+<p>Just double click the installation executable called <code>Install_OpenXR-RecenterOverride_&lt;current_version&gt;.exe</code> and follow the instructions.
+A few hints regarding the installation process:</p>
+<ul>
+<li>Using a sub directory of <code>program files</code> as installation target is recommended, especially for compatibility with WMR based headsets.</li>
+<li>Although the installation needs administrative privileges make sure to run the installation executable using the windows account you're using to launch your games/Open XR applications. This enables the installer to put the configuration file(s) into the correct appdata directory.</li>
+<li>If something goes wrong on installation and you don't know what or why, you can check the log file <code>Setup Log &lt;yyyy-mm-dd xxx&gt;.txt</code> that is created in the <code>%TEMP%</code> folder.</li>
+</ul>
+<h3 id="optional-confirm-correct-installation">Optional: Confirm correct installation</h3>
+<p>You can use the application <a href="https://github.com/maluoi/openxr-explorer/releases">OpenXR Explorer</a> to verify the correct installation:</p>
+<ul>
+<li>Install OpenXR Explorer</li>
+<li>Connect your headset</li>
+<li>Start your corresponding VR runtime application (e.g. SteamVR, Oculus App, Mixed Reality Portal, Varjo Base, PiTool, etc.)</li>
+<li>Start OpenXR explorer</li>
+<li>Search for the section <code>xrEnumerateApiLayerProperties</code> (should be in the middle column at the bottom by default)</li>
+<li>Check if the entry <code>XR_APILAYER_NOVENDOR_recenter_override</code> with version <code>v1</code> exists</li>
+</ul>
+<h3 id="update">Update</h3>
+<p>To get OXRRO updated, download and run the latest installation executable from <a href="https://github.com/rublev/OpenXR-RecenterOverride/releases">Github</a>. If you want to change the installation directory you have to uninstall the previous version first.</p>
+<h3 id="uninstall">Uninstall</h3>
+<p>To remove the OpenXR-RecenterOverride layer just use windows settings/control panel as you would do with any other application. During de-installation you can choose to delete your configuration and log files in the appdata directory or to keep them for later use.</p>
+<ul>
+<li>If something goes wrong on de-installation and you don't know what or why, you can check the log file <code>Uninstall Log &lt;yyyy-mm-dd xxx&gt;.txt</code> that is created in the <code>%TEMP%</code> folder.</li>
+</ul>
+<h2 id="how-to-use">How to use</h2>
+<p>For initial setup, you need to do 4 things to be able to use OXRRO:</p>
+<ol>
+<li><strong>adapt configuration to your liking:</strong><br />
+The software needs to be able to execute a recenter view action, so you have to setup the keyboard shortcut according to the key (combination) you've set in the game. You can also modify the keyboard shortcuts used to interact with OXRRO, enable/disable audio feedback, or enable/disable automatic triggering of recenter action after modifying target position. For more details on the config file and how to use it have a look at <a href="#configuration">the configuration section</a></li>
+<li><strong>setup target position</strong>: Note that for the default keyboard shortcuts to work num lock needs to be active on the keyboard.<br />
+The target position is automatically loaded on game/VR startup. You can override the target position with your current hmd position by activating the <code>capture</code> shortcut. You can also move the target position in all 6 directions or rotate it around the yaw axis.</li>
+<li><strong>trigger centering of view using the oxrro shortcut:</strong><br />
+You can apply the target position using the <code>apply</code> shortcut (5 on the numblock by default). By default recentering is automatically triggered after moving, rotating, or &quot;hmd-capturing&quot; the target position.<br />
+For technical reasons, the recenter action is triggered only after you released all keys of the corresponding shortcut.</li>
+<li><strong>save the target position:</strong><br />
+When you're satisfied with the target position, save it into the config file, so it can be loaded in upcoming sessions</li>
+</ol>
+<p>Once the target position is set up, you just have to press the <code>apply</code> shortcut to apply the target position after loading into VR.</p>
+<h2 id="configuration">Configuration</h2>
+<p>Configuration files can be found at <code>...\Users\*&lt;Your_Username&gt;*\AppData\Local\OpenXR-RecenterOverride\</code>.
+After initial installation this directory contains the default configuration file <code>OpenXR-RecenterOverride.ini</code>. You can make changes to that file to configure options you want to be the same for all OpenXR applications. Changes to the config file(s) are not reflected live in the software and require a manual reload (or even a restart of the application for some settings)
+Upon starting an OpenXR application with the API layer active for the first time, a configuration file named after the application is created in the same directory. You can use it to copy (partial) sections from the default configuration file whenever you want to make changes only for that application specifically.</p>
+<h3 id="use-of-the-configuration-file">Use of the Configuration file</h3>
+<p>What you can modify in a configuration file:</p>
+<ul>
+<li>general behavior of the software, e.g. using voice prompts, recentering after target manipulation</li>
+<li>keyboard output to trigger in-game view centering</li>
+<li>keyboard inputs (e.g. to apply target pose)<br />
+<strong>Note that all keys and values in the configuration file(s) are case sensitive. That means all <a href="#list-of-keyboard-bindings">keyboard shortcuts</a> must only contain capital letters, numbers and/or underscores</strong></li>
+</ul>
+<h3 id="sections-in-configuration-file">Sections in configuration file</h3>
+<p><code>[startup]</code>: modify OXRRO's behavior on application start, e.g. disable a specific feature by setting the corresponding key to 0.</p>
+<ul>
+<li><code>enabled</code>: you can disable all functionality globally or for a single application. Note that you cannot enable a single application if the software is disabled globally in the default config file. Modifying this setting requires an application restart.</li>
+<li><code>audio_enabled</code>: you can disable the voice prompts confirming activating a keyboard shortcut or signaling an error. Changing this value only requires a reload of configuration.</li>
+<li><code>apply_on_manipulation</code>: initialization of physical tracker (motion controller or vive tracker) on startup can be skipped (e.g. if you're using a virtual tracker). Modifying this setting requires an application restart.</li>
+<li><code>upside_down</code>: turn in-game coordinate system upside down by rotating it 180 degrees around the 'forward' axis. Necessary for correct orientation of target position and manipulation in some games (automatically set for iRacing). Changing this value requires the VR session to be restarted.
+<code>[output]</code>: configure the shortcut used to interact with the game. Separate multiple keys by using + without any whitespaces in between</li>
+<li><code>recenter</code>: key combination used to trigger in-game view recenter, needs to match the game configuration
+<code>[input]</code>: change the key combinations used to interact with oxrro. Separate multiple keys by using + without any whitespaces in between
+-<code>capture</code>: set the target position to reflect the current hmd pose. Note that any rotation of the hmd on pitch or roll is ignored.
+-<code>apply</code>: apply target position
+-<code>forward</code>,<code>back</code>,<code>up</code>,<code>down</code>,<code>right</code>,<code>left</code>: move the target position in the according direction by 1mm
+-<code>rotate_right</code>,<code>rotate_left</code>: rotate the forward vector of the target position by 1/10th of a degree
+-<code>fast_modifier</code>: press/hold this key in addition to one of the 6 manipulation keys above to move/rotate 10mm or 1 degree respectively
+-<code>toggle_overlay</code>: not yet implemented
+-<code>save_config</code>: save target position into global config file
+-<code>save_config_app</code>: save target position into application specific config file
+-<code>reload_config</code>:
+<code>[target]</code>: holds the target position loaded at startup or configuration reload. Note that manual manipulation is not recommended!
+-<code>x</code>,<code>y</code>,<code>z</code>: hold the position within vr playspace
+-<code>a</code>,<code>b</code>,<code>c</code>,<code>d</code>: hold the values of the quaternion representing the forward vector orientation</li>
+</ul>
+<h3 id="logging">Logging</h3>
+<p>The recenter override layers logs rudimentary information and errors in a text file located at <strong>...\Users&lt;Your_Username&gt;\AppData\Local\OpenXR-RecenterOverride\OpenXR-RecenterOverride.log</strong>. After unexpected behavior or a crash you can check that file for abnormalities or error reports.</p>
+<p>If you encounter repeatable bugs or crashes you can use the Windows Performance Recorder Profile (WPRP) trace-logging in combination with the configuration contained within <code>scripts\Trace_OpenXR-RecenterOverride.wprp</code> to create a more detailed protocol.</p>
+<p><a href="https://docs.microsoft.com/en-us/windows/win32/tracelogging/trace-logging-portal">Trace-logging</a> can become very useful to investigate user issues.</p>
+<p>To capture a trace for the API layer:</p>
+<ul>
+<li>start the OpenXR application</li>
+<li>Open a command line prompt or powershell in administrator mode and in a folder where you have write permissions</li>
+<li>Begin recording a trace with the command: <code>wpr -start &quot;C:\Program Files\OpenXR-RecenterOverride\Trace_OpenXR-RecenterOverride.wprp&quot; -filemode</code></li>
+<li>Leave that command prompt open</li>
+<li>Reproduce the crash/issue</li>
+<li>Back to the command prompt, finish the recording with: <code>wpr -stop arbitrary_name_of_file.etl</code></li>
+<li>These files are highly compressible!</li>
+</ul>
+<p>You can send the trace file to the developer or use an application such as <a href="https://apps.microsoft.com/store/detail/tabnalysis/9NQLK2M4RP4J?hl=en-id&amp;gl=ID">Tabnalysis</a> to inspect the content yourself.</p>
+<h2 id="list-of-keyboard-bindings">List of keyboard bindings</h2>
+<p>To combine multiple keys for a single shortcut they need to be separated by '+' with no spaces in between the key descriptors.</p>
+<p>List of supported shortcut key names:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: left;">Name</th>
+<th style="text-align: left;">Key</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;"><code>SHIFT</code></td>
+<td style="text-align: left;">shift key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CTRL</code></td>
+<td style="text-align: left;">control key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ALT</code></td>
+<td style="text-align: left;">alt key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LSHIFT</code></td>
+<td style="text-align: left;">left shift key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RSHIFT</code></td>
+<td style="text-align: left;">right shift key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LCTRL</code></td>
+<td style="text-align: left;">left control key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RCTRL</code></td>
+<td style="text-align: left;">right control key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LALT</code></td>
+<td style="text-align: left;">left alt key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RALT</code></td>
+<td style="text-align: left;">right alt key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>0</code>- <code>9</code></td>
+<td style="text-align: left;">numerical key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>A</code>- <code>Z</code></td>
+<td style="text-align: left;">alphabetical key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>BACKQUOTE</code></td>
+<td style="text-align: left;">`~ key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>TAB</code></td>
+<td style="text-align: left;">tabulator key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CAPS</code></td>
+<td style="text-align: left;">caps lock key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PLUS</code></td>
+<td style="text-align: left;">+ key (any country)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>MINUS</code></td>
+<td style="text-align: left;">- key (any country)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>OPENBRACKET</code></td>
+<td style="text-align: left;">[{ key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLOSEBRACKET</code></td>
+<td style="text-align: left;">]} key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SEMICOLON</code></td>
+<td style="text-align: left;">;: key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>QUOTE</code></td>
+<td style="text-align: left;">'&quot; key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>BACKSLASH</code></td>
+<td style="text-align: left;">\| key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>COMMA</code></td>
+<td style="text-align: left;">, key (any country)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PERIOD</code></td>
+<td style="text-align: left;">. key (any country)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SLASH</code></td>
+<td style="text-align: left;">/? key (US)</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>BACK</code></td>
+<td style="text-align: left;">backspace key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>CLR</code></td>
+<td style="text-align: left;">clear key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RETURN</code></td>
+<td style="text-align: left;">return key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>ESC</code></td>
+<td style="text-align: left;">escape key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SPACE</code></td>
+<td style="text-align: left;">space key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>LEFT</code></td>
+<td style="text-align: left;">cursor left key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>UP</code></td>
+<td style="text-align: left;">cursor up key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>RIGHT</code></td>
+<td style="text-align: left;">cursor right key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DOWN</code></td>
+<td style="text-align: left;">cursor down key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>INS</code></td>
+<td style="text-align: left;">insert key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>DEL</code></td>
+<td style="text-align: left;">delete key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>HOME</code></td>
+<td style="text-align: left;">home key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>END</code></td>
+<td style="text-align: left;">end key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PGUP</code></td>
+<td style="text-align: left;">page up key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PGDN</code></td>
+<td style="text-align: left;">page down key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM0</code></td>
+<td style="text-align: left;">0 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM1</code></td>
+<td style="text-align: left;">1 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM2</code></td>
+<td style="text-align: left;">2 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM3</code></td>
+<td style="text-align: left;">3 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM4</code></td>
+<td style="text-align: left;">4 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM5</code></td>
+<td style="text-align: left;">5 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM6</code></td>
+<td style="text-align: left;">6 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM7</code></td>
+<td style="text-align: left;">7 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM8</code></td>
+<td style="text-align: left;">8 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUM9</code></td>
+<td style="text-align: left;">9 key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMLOCK</code></td>
+<td style="text-align: left;">numlock key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMDIVIDE</code></td>
+<td style="text-align: left;">/ key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMMULTIPLY</code></td>
+<td style="text-align: left;">* key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMSUBTRACT</code></td>
+<td style="text-align: left;">- key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMADD</code></td>
+<td style="text-align: left;">+ key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMDECIMAL</code></td>
+<td style="text-align: left;">. key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>NUMSEPARATOR</code></td>
+<td style="text-align: left;">separator key on NUM</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F1</code></td>
+<td style="text-align: left;">F1 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F2</code></td>
+<td style="text-align: left;">F2 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F3</code></td>
+<td style="text-align: left;">F3 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F4</code></td>
+<td style="text-align: left;">F4 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F5</code></td>
+<td style="text-align: left;">F5 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F6</code></td>
+<td style="text-align: left;">F6 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F7</code></td>
+<td style="text-align: left;">F7 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F8</code></td>
+<td style="text-align: left;">F8 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F9</code></td>
+<td style="text-align: left;">F9 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F10</code></td>
+<td style="text-align: left;">F10 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F11</code></td>
+<td style="text-align: left;">F11 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>F12</code></td>
+<td style="text-align: left;">F12 key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PRTSC</code></td>
+<td style="text-align: left;">print screen key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SCROLL</code></td>
+<td style="text-align: left;">scroll lock key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PAUSE</code></td>
+<td style="text-align: left;">pause key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>SELECT</code></td>
+<td style="text-align: left;">select key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>PRINT</code></td>
+<td style="text-align: left;">print key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>HELP</code></td>
+<td style="text-align: left;">help key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>EXEC</code></td>
+<td style="text-align: left;">execute key</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_A</code></td>
+<td style="text-align: left;">A button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_B</code></td>
+<td style="text-align: left;">B button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_X</code></td>
+<td style="text-align: left;">X button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_Y</code></td>
+<td style="text-align: left;">Y button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_SHOULDER</code></td>
+<td style="text-align: left;">right shoulder button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_SHOULDER</code></td>
+<td style="text-align: left;">left shoulder button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_TRIGGER</code></td>
+<td style="text-align: left;">left trigger button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_TRIGGER</code></td>
+<td style="text-align: left;">right trigger button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_DPAD_UP</code></td>
+<td style="text-align: left;">digital pad up on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_DPAD_DOWN</code></td>
+<td style="text-align: left;">digital pad down on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_DPAD_LEFT</code></td>
+<td style="text-align: left;">digital pad left on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_DPAD_RIGHT</code></td>
+<td style="text-align: left;">digital pad right on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_START</code></td>
+<td style="text-align: left;">start button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_VIEW</code></td>
+<td style="text-align: left;">view button on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_THUMBSTICK_BUTTON</code></td>
+<td style="text-align: left;">left thumbstick pressed on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_THUMBSTICK_BUTTON</code></td>
+<td style="text-align: left;">right thumbstick pressed on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_THUMBSTICK_UP</code></td>
+<td style="text-align: left;">left thumbstick up on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_THUMBSTICK_DOWN</code></td>
+<td style="text-align: left;">left thumbstick down on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_THUMBSTICK_RIGHT</code></td>
+<td style="text-align: left;">left thumbstick left on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_LEFT_THUMBSTICK_LEFT</code></td>
+<td style="text-align: left;">left thumbstick right on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_THUMBSTICK_UP</code></td>
+<td style="text-align: left;">right thumbstick up on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_THUMBSTICK_DOWN</code></td>
+<td style="text-align: left;">right thumbstick down on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_THUMBSTICK_RIGHT</code></td>
+<td style="text-align: left;">right thumbstick left on gamepad</td>
+</tr>
+<tr>
+<td style="text-align: left;"><code>GAMEPAD_RIGHT_THUMBSTICK_LEFT</code></td>
+<td style="text-align: left;">right thumbstick right on gamepad</td>
+</tr>
+</tbody>
+</table>
+</content>
+</body>
+</html>
