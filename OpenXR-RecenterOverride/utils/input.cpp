@@ -1312,9 +1312,6 @@ namespace openxr_api_layer::utils::inputs {
     }
 
     void InputHandler::SaveConfig(XrTime time, bool forApp) {
-        ErrorLog("saving of target position disabled\n");
-        GetAudioOut()->Execute(Event::Error);
-        return;
         GetState()->m_Target.SaveTargetPose(time);
         GetConfig()->WriteConfig(forApp);
     }
