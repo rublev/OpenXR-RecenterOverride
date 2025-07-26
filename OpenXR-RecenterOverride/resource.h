@@ -10,7 +10,6 @@
 #define WAV_FORWARD                     106
 #define WAV_LEFT                        107
 #define WAV_LOADED                      108
-#define IDR_WAVE9                       109
 #define WAV_RIGHT                       109
 #define WAV_ROT_LEFT                    110
 #define WAV_ROT_RIGHT                   111

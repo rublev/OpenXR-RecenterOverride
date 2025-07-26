@@ -1253,9 +1253,10 @@ namespace openxr_api_layer::utils::inputs {
     }
 
     void InputHandler::ToggleOverlay() const {
-        // TODO: implement toggle in layer
-        if (GetState()->m_OverlayEnabled) {
+        if (!GetState()->m_OverlayEnabled) {
+            GetState()->m_OverlayActive = false;
             ErrorLog("overlay is deactivated in config file and cannot be activated\n");
+            GetAudioOut()->Execute(Event::Error);
             return;
         }
         GetState()->m_OverlayActive = !GetState()->m_OverlayActive;

@@ -273,22 +273,18 @@ namespace openxr_api_layer {
                               TLArg(viewLocateInfo->displayTime, "DisplayTime"),
                               TLPArg(viewLocateInfo->space, "Space"),
                               TLArg(viewCapacityInput, "ViewCapacityInput"));
-            if (const graphics::ICompositionFramework* composition =
-                    m_compositionFrameworkFactory->getCompositionFramework(session)) {
-                if (const SessionData* sessionData = composition->getSessionData<SessionData>();
-                    sessionData && m_EyeOffsets.empty()) {
-                    // determine eye poses
-                    const XrViewLocateInfo offsetViewLocateInfo{viewLocateInfo->type,
-                                                                nullptr,
-                                                                viewLocateInfo->viewConfigurationType,
-                                                                viewLocateInfo->displayTime,
-                                                                GetState()->m_ViewSpace};
+            if (m_EyeOffsets.empty()) {
+                // determine eye poses
+                const XrViewLocateInfo offsetViewLocateInfo{viewLocateInfo->type,
+                                                            nullptr,
+                                                            viewLocateInfo->viewConfigurationType,
+                                                            viewLocateInfo->displayTime,
+                                                            GetState()->m_ViewSpace};
 
-                    if (XR_SUCCEEDED(OpenXrApi::xrLocateViews(
-                            session, &offsetViewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views))) {
-                        for (uint32_t i = 0; i < *viewCountOutput; i++) {
-                            m_EyeOffsets.push_back(views[i]);
-                        }
+                if (XR_SUCCEEDED(OpenXrApi::xrLocateViews(
+                        session, &offsetViewLocateInfo, viewState, viewCapacityInput, viewCountOutput, views))) {
+                    for (uint32_t i = 0; i < *viewCountOutput; i++) {
+                        m_EyeOffsets.push_back(views[i]);
                     }
                 }
             }
@@ -372,7 +368,7 @@ namespace openxr_api_layer {
 
             for (auto layer : layers) {
                 XrCompositionLayerBaseHeader* resetBaseHeader{nullptr};
-                if (m_OverrideActive && XR_TYPE_COMPOSITION_LAYER_PROJECTION == layer->type) {
+                if (XR_TYPE_COMPOSITION_LAYER_PROJECTION == layer->type) {
                     auto* projectionLayer = reinterpret_cast<const XrCompositionLayerProjection*>(layer);
 
                     auto projectionViews = new std::vector<XrCompositionLayerProjectionView>{};
@@ -382,8 +378,10 @@ namespace openxr_api_layer {
                            projectionLayer->views,
                            projectionLayer->viewCount * sizeof(XrCompositionLayerProjectionView));
 
-                    for (uint32_t j = 0; j < projectionLayer->viewCount; j++) {
-                        (*projectionViews)[j].pose = m_OriginalEyePose[j];
+                    if (m_OverrideActive) {
+                        for (uint32_t j = 0; j < projectionLayer->viewCount; j++) {
+                            (*projectionViews)[j].pose = m_OriginalEyePose[j];
+                        }
                     }
                     // create layer with reset view poses
                     const auto resetProjectionLayer = new XrCompositionLayerProjection{projectionLayer->type,
@@ -402,11 +400,131 @@ namespace openxr_api_layer {
                 }
             }
 
+            std::vector<XrCompositionLayerProjectionView> viewsForMarker{};
+
             // Handle the overlay.
             graphics::ICompositionFramework* composition =
                 m_compositionFrameworkFactory->getCompositionFramework(session);
             IInputFramework* inputs = m_inputFrameworkFactory->getInputFramework(session);
-            if (composition) {
+            if (composition && GetState()->m_OverlayActive) {
+                // TODO: refactor/outsource, add D3D12 compatibility?
+                ID3D11Device* const device = composition->getCompositionDevice()->getNativeDevice<graphics::D3D11>();
+                ID3D11DeviceContext* const context =
+                    composition->getCompositionDevice()->getNativeContext<graphics::D3D11>();
+                {
+                    // draw marker
+                    bool addMarker = false;
+                    auto lastProjectionLayer = resetProjectionLayers.rbegin();
+                    if (lastProjectionLayer != resetProjectionLayers.rend() && *lastProjectionLayer) {
+                        // acquire last projection layer data
+                        for (uint32_t eye = 0; eye < (*lastProjectionLayer)->viewCount; eye++) {
+                            auto lastView = (*lastProjectionLayer)->views[eye];
+                            XrCompositionLayerProjectionView view{
+                                lastView.type, nullptr, lastView.pose, lastView.fov, lastView.subImage};
+                            viewsForMarker.push_back(view);
+                        }
+                        addMarker = true;
+                    }
+
+                    for (size_t eye = 0; eye < viewsForMarker.size(); ++eye) {
+                        auto& view = viewsForMarker[eye];
+                        const XrRect2Di* viewPort = &view.subImage.imageRect;
+
+                        if (m_MarkerSwapchains.size() <= eye) {
+                            // create swapchain for marker
+                            XrSwapchainCreateInfo markerInfo{
+                                XR_TYPE_SWAPCHAIN_CREATE_INFO,
+                                nullptr,
+                                0,
+                                XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT,
+                                composition->getPreferredSwapchainFormatOnApplicationDevice(
+                                    XR_SWAPCHAIN_USAGE_COLOR_ATTACHMENT_BIT),
+                                1,
+                                static_cast<uint32_t>(viewPort->extent.width),
+                                static_cast<uint32_t>(viewPort->extent.height),
+                                1,
+                                1,
+                                1};
+                            m_MarkerSwapchains.push_back(composition->createSwapchain(
+                                markerInfo, graphics::SwapchainMode::Write | graphics::SwapchainMode::Submit));
+
+                            // create depth texture
+                            markerInfo.usageFlags = XR_SWAPCHAIN_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT;
+                            markerInfo.format = DXGI_FORMAT_D32_FLOAT;
+                            m_MarkerDepthTexture = composition->getCompositionDevice()->createTexture(markerInfo);
+                        }
+
+                        auto markerImage = m_MarkerSwapchains[eye]->acquireImage();
+                        ID3D11Texture2D* const rgbTexture =
+                            markerImage->getTextureForWrite()->getNativeTexture<graphics::D3D11>();
+
+                        const XrSwapchainCreateInfo& markerSwapchainCreateInfo =
+                            m_MarkerSwapchains[eye]->getInfoOnCompositionDevice();
+
+                        // Create an ephemeral render target view for the drawing.
+                        ComPtr<ID3D11RenderTargetView> rtv;
+                        D3D11_RENDER_TARGET_VIEW_DESC rtvDesc{};
+                        rtvDesc.ViewDimension = D3D11_RTV_DIMENSION_TEXTURE2D;
+                        rtvDesc.Format = static_cast<DXGI_FORMAT>(markerSwapchainCreateInfo.format);
+                        rtvDesc.Texture2DArray.ArraySize = 1;
+                        rtvDesc.Texture2DArray.FirstArraySlice = -1;
+                        rtvDesc.Texture2D.MipSlice = D3D11CalcSubresource(0, 0, 1);
+                        CHECK_HRCMD(device->CreateRenderTargetView(rgbTexture, &rtvDesc, set(rtv)));
+
+                        ComPtr<ID3D11DepthStencilView> depthStencil;
+                        D3D11_DEPTH_STENCIL_VIEW_DESC depthDesc{};
+                        depthDesc.ViewDimension = D3D11_DSV_DIMENSION_TEXTURE2D;
+                        depthDesc.Format = DXGI_FORMAT_D32_FLOAT;
+                        depthDesc.Texture2DArray.ArraySize = 1;
+                        depthDesc.Texture2DArray.FirstArraySlice = -1;
+                        depthDesc.Texture2D.MipSlice = D3D11CalcSubresource(0, 0, 1);
+                        CHECK_HRCMD(device->CreateDepthStencilView(
+                            m_MarkerDepthTexture->getNativeTexture<graphics::D3D11>(), &depthDesc, set(depthStencil)));
+
+                        context->OMSetRenderTargets(1, rtv.GetAddressOf(), get(depthStencil));
+
+                        const float background[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+                        context->ClearRenderTargetView(rtv.Get(), background);
+
+                        xr::math::ViewProjection viewProjection{};
+                        viewProjection.Pose = view.pose;
+                        viewProjection.Fov = view.fov;
+                        viewProjection.NearFar = xr::math::NearFar{0.001f, 100.f};
+                        composition->getCompositionDevice()->setViewProjection(viewProjection);
+
+                        D3D11_VIEWPORT viewport{};
+                        viewport.TopLeftX = static_cast<float>(viewPort->offset.x);
+                        viewport.TopLeftY = static_cast<float>(viewPort->offset.y);
+                        viewport.Width = static_cast<float>(viewPort->extent.width);
+                        viewport.Height = static_cast<float>(viewPort->extent.height);
+                        viewport.MaxDepth = 1.0f;
+                        context->RSSetViewports(1, &viewport);
+
+                        context->ClearDepthStencilView(get(depthStencil), D3D11_CLEAR_DEPTH, 1.f, 0);
+                        composition->getCompositionDevice()->draw(GetState()->m_Target.m_Pose);
+
+                        ID3D11RenderTargetView* nullRTV = nullptr;
+                        context->OMSetRenderTargets(1, &nullRTV, nullptr);
+
+                        m_MarkerSwapchains[eye]->releaseImage();
+                        m_MarkerSwapchains[eye]->commitLastReleasedImage();
+
+                        view.subImage = m_MarkerSwapchains[eye]->getSubImage();
+                    }
+                    if (addMarker) {
+                        auto marker = new XrCompositionLayerProjection{
+                            XR_TYPE_COMPOSITION_LAYER_PROJECTION,
+                            nullptr,
+                            (*lastProjectionLayer)->layerFlags | XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT,
+                            (*lastProjectionLayer)->space,
+                            (*lastProjectionLayer)->viewCount,
+                            viewsForMarker.data()};
+
+                        resetLayers.push_back(reinterpret_cast<XrCompositionLayerBaseHeader*>(marker));
+                    }
+                    
+                }
+                /* TODO reintegrate and add actual menu functionality
                 SessionData* sessionData = composition->getSessionData<SessionData>();
 
                 // First time: initialize the resources for the session.
@@ -431,10 +549,6 @@ namespace openxr_api_layer {
                     D3D11_RECT rect1, rect2;
                     graphics::ISwapchainImage* const acquiredImage = sessionData->overlaySwapchain->acquireImage();
                     {
-                        ID3D11Device* const device =
-                            composition->getCompositionDevice()->getNativeDevice<graphics::D3D11>();
-                        ID3D11DeviceContext* const context =
-                            composition->getCompositionDevice()->getNativeContext<graphics::D3D11>();
                         ID3D11Texture2D* const surface =
                             acquiredImage->getTextureForWrite()->getNativeTexture<graphics::D3D11>();
 
@@ -470,9 +584,10 @@ namespace openxr_api_layer {
 
                         ID3D11RenderTargetView* nullRTV = nullptr;
                         context1->OMSetRenderTargets(1, &nullRTV, nullptr);
+
+                        sessionData->overlaySwapchain->releaseImage();
+                        sessionData->overlaySwapchain->commitLastReleasedImage();
                     }
-                    sessionData->overlaySwapchain->releaseImage();
-                    sessionData->overlaySwapchain->commitLastReleasedImage();
 
                     overlay.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
                     overlay.subImage = sessionData->overlaySwapchain->getSubImage();
@@ -492,7 +607,8 @@ namespace openxr_api_layer {
 
                     // Handle the cursor.
                     XrPosef aimPose;
-                    if (Pose::IsPoseValid(inputs->locateMotionController(Hands::Left, GetState()->m_ViewSpace, aimPose))) {
+                    if (Pose::IsPoseValid(
+                            inputs->locateMotionController(Hands::Left, GetState()->m_ViewSpace, aimPose))) {
                         // We will draw the cursor if and only if the controller aim hits close to the overlay (up
                         // to 200px on each corner) outside.
                         XrVector2f pixelsPerMeter = {overlay.subImage.imageRect.extent.width / overlay.size.width,
@@ -506,8 +622,8 @@ namespace openxr_api_layer {
                             cursor.layerFlags = XR_COMPOSITION_LAYER_BLEND_TEXTURE_SOURCE_ALPHA_BIT;
                             cursor.subImage = sessionData->cursorSwapchain->getSubImage();
                             cursor.eyeVisibility = XR_EYE_VISIBILITY_BOTH;
-                            // Cursor position must not be centered on the cursor image, but instead top-left corner of
-                            // the cursor image.
+                            // Cursor position must not be centered on the cursor image, but instead top-left corner
+                            // of the cursor image.
                             cursor.size.width = cursor.size.height = 0.1f;
                             cursor.pose.position =
                                 hitPose.position + XrVector3f{cursor.size.width / 2.f, -cursor.size.height / 2.f, 0};
@@ -535,8 +651,8 @@ namespace openxr_api_layer {
 
                             // Detect trigger presses.
                             const bool wasTriggeredPressed = sessionData->wasTriggeredPressed;
-                            sessionData->wasTriggeredPressed = inputs->getMotionControllerButtonState(
-                                Hands::Left, (MotionControllerButton::Select));
+                            sessionData->wasTriggeredPressed =
+                                inputs->getMotionControllerButtonState(Hands::Left, (MotionControllerButton::Select));
                             if (sessionData->wasTriggeredPressed && !wasTriggeredPressed) {
                                 // Determine if we clicked either rectangles.
                                 if (cursorPos.x > rect1.left && cursorPos.x < rect1.right && cursorPos.y > rect1.top &&
@@ -552,7 +668,7 @@ namespace openxr_api_layer {
                             sessionData->wasTriggeredPressed = false;
                         }
                     }
-                }
+                }*/
             }
 
             if (CurrentAction::WaitForRecenter == GetState()->m_Action) {
@@ -649,6 +765,7 @@ namespace openxr_api_layer {
                     }
                     cursorSwapchain->releaseImage();
                     cursorSwapchain->commitLastReleasedImage();
+                    
                 }
             }
 
@@ -667,6 +784,9 @@ namespace openxr_api_layer {
         bool isViewSpace(XrSpace space) const {
             return m_ViewSpaces.contains(space);
         }
+
+        std::vector<std::shared_ptr<graphics::ISwapchain>> m_MarkerSwapchains;
+        std::shared_ptr<graphics::IGraphicsTexture> m_MarkerDepthTexture;
 
         bool m_bypassApiLayer{false};
 

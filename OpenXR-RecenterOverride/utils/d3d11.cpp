@@ -7,7 +7,6 @@
 #ifdef XR_USE_GRAPHICS_API_D3D11
 
 #include "log.h"
-#include "graphics.h"
 
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d3d11.lib")
@@ -16,6 +15,81 @@ namespace {
 
     using namespace openxr_api_layer::log;
     using namespace openxr_api_layer::utils::graphics;
+    using namespace d3dcommon;
+
+    inline void SetDebugName(ID3D11DeviceChild* resource, std::string_view name) {
+        if (resource && !name.empty())
+            resource->SetPrivateData(WKPDID_D3DDebugObjectName, static_cast<UINT>(name.size()), name.data());
+    }
+
+    namespace shader {
+        void CompileShader(const std::filesystem::path& shaderFile,
+                           const char* entryPoint,
+                           ID3DBlob** blob,
+                           const D3D_SHADER_MACRO* defines /*= nullptr*/,
+                           ID3DInclude* includes /* = nullptr*/,
+                           const char* target /* = "cs_5_0"*/) {
+            DWORD flags =
+                D3DCOMPILE_PACK_MATRIX_COLUMN_MAJOR | D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_WARNINGS_ARE_ERRORS;
+#ifdef _DEBUG
+            flags |= D3DCOMPILE_SKIP_OPTIMIZATION | D3DCOMPILE_DEBUG;
+#else
+            flags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
+#endif
+            if (!includes) {
+                includes = D3D_COMPILE_STANDARD_FILE_INCLUDE;
+            }
+
+            ComPtr<ID3DBlob> cdErrorBlob;
+            const HRESULT hr = D3DCompileFromFile(
+                shaderFile.c_str(), defines, includes, entryPoint, target, flags, 0, blob, &cdErrorBlob);
+
+            if (FAILED(hr)) {
+                if (cdErrorBlob) {
+                    openxr_api_layer::log::Log("%s\n", (char*)cdErrorBlob->GetBufferPointer());
+                }
+                CHECK_HRESULT(hr, "Failed to compile shader file");
+            }
+        }
+
+        void CompileShader(const void* data,
+                           size_t size,
+                           const char* entryPoint,
+                           ID3DBlob** blob,
+                           const D3D_SHADER_MACRO* defines /*= nullptr*/,
+                           ID3DInclude* includes /* = nullptr*/,
+                           const char* target /* = "cs_5_0"*/) {
+            DWORD flags =
+                D3DCOMPILE_PACK_MATRIX_COLUMN_MAJOR | D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_WARNINGS_ARE_ERRORS;
+#ifdef _DEBUG
+            flags |= D3DCOMPILE_SKIP_OPTIMIZATION | D3DCOMPILE_DEBUG;
+#else
+            flags |= D3DCOMPILE_OPTIMIZATION_LEVEL3;
+#endif
+            if (!includes) {
+                // TODO: pSourceName must be a file name to derive relative paths from.
+                includes = D3D_COMPILE_STANDARD_FILE_INCLUDE;
+            }
+
+            ComPtr<ID3DBlob> cdErrorBlob;
+            const HRESULT hr =
+                D3DCompile(data, size, nullptr, defines, includes, entryPoint, target, flags, 0, blob, &cdErrorBlob);
+
+            if (FAILED(hr)) {
+                if (cdErrorBlob) {
+                    openxr_api_layer::log::Log("%s\n", (char*)cdErrorBlob->GetBufferPointer());
+                }
+                CHECK_HRESULT(hr, "Failed to compile shader");
+            }
+        }
+
+         inline void CompileShader(std::string_view code, const char* entryPoint, ID3DBlob** blob, const char* target) {
+            shader::CompileShader(code.data(), code.size(), entryPoint, blob, nullptr, nullptr, target);
+        }
+
+    } // namespace shader
+
+   
 
     constexpr bool PreferNtHandle = false;
 
@@ -306,7 +380,71 @@ namespace {
         bool m_useNtHandle{false};
     };
 
-    struct D3D11GraphicsDevice : IGraphicsDevice {
+    // Wrap a constant buffer. Obtained from D3D11Device.
+    class D3D11Buffer : public IShaderBuffer {
+      public:
+        D3D11Buffer(std::shared_ptr<IGraphicsDevice> device, D3D11_BUFFER_DESC bufferDesc, ID3D11Buffer* buffer)
+            : m_device(device), m_bufferDesc(bufferDesc), m_buffer(buffer) {
+        }
+
+        Api getApi() const override {
+            return Api::D3D11;
+        }
+        
+        void uploadData(const void* buffer, size_t count) override {
+            if (m_bufferDesc.CPUAccessFlags & D3D11_CPU_ACCESS_WRITE) {
+                if (auto context = m_device->getNativeContext<D3D11>()) {
+                    D3D11_MAPPED_SUBRESOURCE mappedResources;
+                    CHECK_HRCMD(context->Map(get(m_buffer), 0, D3D11_MAP_WRITE_DISCARD, 0, &mappedResources));
+                    memcpy(mappedResources.pData, buffer, min(count, size_t(m_bufferDesc.ByteWidth)));
+                    context->Unmap(get(m_buffer), 0);
+                }
+            } else {
+                throw std::runtime_error("Texture is immutable");
+            }
+        }
+
+        void* getNativePtr() const override {
+            return get(m_buffer);
+        }
+
+      private:
+        const std::shared_ptr<IGraphicsDevice> m_device;
+        const ComPtr<ID3D11Buffer> m_buffer;
+        const D3D11_BUFFER_DESC m_bufferDesc;
+    };
+
+    // Wrap a vertex+indices buffers. Obtained from D3D11Device.
+    class D3D11SimpleMesh : public ISimpleMesh {
+      public:
+        D3D11SimpleMesh(ID3D11Buffer* vertexBuffer,
+                        size_t stride,
+                        ID3D11Buffer* indexBuffer,
+                        size_t numIndices)
+            : m_vertexBuffer(vertexBuffer), m_indexBuffer(indexBuffer) {
+            m_meshData.vertexBuffer = get(m_vertexBuffer);
+            m_meshData.stride = (UINT)stride;
+            m_meshData.indexBuffer = get(m_indexBuffer);
+            m_meshData.numIndices = (UINT)numIndices;
+        }
+
+        Api getApi() const override {
+            return Api::D3D11;
+        }
+
+        void* getNativePtr() const override {
+            return reinterpret_cast<void*>(&m_meshData);
+        }
+
+      private:
+        const std::shared_ptr<IGraphicsDevice> m_device;
+        const ComPtr<ID3D11Buffer> m_vertexBuffer;
+        const ComPtr<ID3D11Buffer> m_indexBuffer;
+
+        mutable struct D3D11::MeshData m_meshData;
+    };
+
+    struct D3D11GraphicsDevice : IGraphicsDevice, public std::enable_shared_from_this<D3D11GraphicsDevice> {
         D3D11GraphicsDevice(ID3D11Device* device) : m_device(device) {
             TraceLocalActivity(local);
             TraceLoggingWriteStart(local, "D3D11GraphicsDevice_Create", TLPArg(device, "D3D11Device"));
@@ -330,6 +468,8 @@ namespace {
             // Query the necessary flavors of device which will let us use fences.
             CHECK_HRCMD(m_device->QueryInterface(m_deviceForFencesAndNtHandles.ReleaseAndGetAddressOf()));
             m_device->GetImmediateContext(m_context.ReleaseAndGetAddressOf());
+
+            initializeMeshResources();
 
             TraceLoggingWriteStop(local, "D3D11GraphicsDevice_Create", TLPArg(this, "Device"));
         }
@@ -456,6 +596,106 @@ namespace {
             return result;
         }
 
+        std::shared_ptr<IShaderBuffer>
+        createBuffer(size_t size, std::string_view debugName, const void* initialData, bool immutable) override {
+            auto desc = CD3D11_BUFFER_DESC(static_cast<UINT>(size),
+                                           D3D11_BIND_CONSTANT_BUFFER,
+                                           (initialData && immutable) ? D3D11_USAGE_IMMUTABLE : D3D11_USAGE_DYNAMIC,
+                                           immutable ? 0 : D3D11_CPU_ACCESS_WRITE);
+            ComPtr<ID3D11Buffer> buffer;
+            if (initialData) {
+                D3D11_SUBRESOURCE_DATA data;
+                ZeroMemory(&data, sizeof(data));
+                data.pSysMem = initialData;
+
+                CHECK_HRCMD(m_device->CreateBuffer(&desc, &data, set(buffer)));
+            } else {
+                CHECK_HRCMD(m_device->CreateBuffer(&desc, nullptr, set(buffer)));
+            }
+
+            SetDebugName(get(buffer), debugName);
+
+            return std::make_shared<D3D11Buffer>(shared_from_this(), desc, get(buffer));
+        }
+
+        std::shared_ptr<ISimpleMesh> createSimpleMesh(std::vector<SimpleMeshVertex>& vertices,
+                                                      std::vector<uint16_t>& indices,
+                                                      std::string_view debugName) override {
+            D3D11_BUFFER_DESC desc;
+            ZeroMemory(&desc, sizeof(desc));
+            desc.Usage = D3D11_USAGE_IMMUTABLE;
+
+            D3D11_SUBRESOURCE_DATA data;
+            ZeroMemory(&data, sizeof(data));
+
+            desc.ByteWidth = (UINT)vertices.size() * sizeof(SimpleMeshVertex);
+            desc.BindFlags = D3D11_BIND_VERTEX_BUFFER;
+            data.pSysMem = vertices.data();
+            ComPtr<ID3D11Buffer> vertexBuffer;
+            CHECK_HRCMD(m_device->CreateBuffer(&desc, &data, set(vertexBuffer)));
+
+            desc.ByteWidth = (UINT)indices.size() * sizeof(uint16_t);
+            desc.BindFlags = D3D11_BIND_INDEX_BUFFER;
+            data.pSysMem = indices.data();
+            ComPtr<ID3D11Buffer> indexBuffer;
+            CHECK_HRCMD(m_device->CreateBuffer(&desc, &data, set(indexBuffer)));
+
+            if (!debugName.empty()) {
+                SetDebugName(get(vertexBuffer), debugName);
+                SetDebugName(get(indexBuffer), debugName);
+            }
+
+            return std::make_shared<D3D11SimpleMesh>(
+                get(vertexBuffer), sizeof(SimpleMeshVertex), get(indexBuffer), indices.size());
+        }
+
+        void setViewProjection(const xr::math::ViewProjection& view) override {
+            ViewProjectionConstantBuffer staging;
+
+            // viewMatrix* projMatrix
+            DirectX::XMStoreFloat4x4(
+                &staging.ViewProjection,
+                DirectX::XMMatrixTranspose(xr::math::LoadInvertedXrPose(view.Pose) *
+                                           xr::math::ComposeProjectionMatrix(view.Fov, view.NearFar)));
+            if (!m_meshViewProjectionBuffer) {
+                m_meshViewProjectionBuffer =
+                    createBuffer(sizeof(ViewProjectionConstantBuffer), "ViewProjection CB", nullptr, false);
+            }
+            m_meshViewProjectionBuffer->uploadData(&staging, sizeof(staging));
+
+            m_context->OMSetDepthStencilState(get(m_DepthNoStencilTest), 0);
+        }
+
+        void draw(const XrPosef& pose, XrVector3f scaling) override {
+            if (auto meshData = m_MarkerMesh->getAs<D3D11>()) {
+                if (!m_meshModelBuffer) {
+                    m_meshModelBuffer = createBuffer(sizeof(ModelConstantBuffer), "Model CB", nullptr, false);
+                }
+                ID3D11Buffer* const constantBuffers[] = {m_meshModelBuffer->getAs<D3D11>(),
+                                                         m_meshViewProjectionBuffer->getAs<D3D11>()};
+                m_context->VSSetConstantBuffers(0, ARRAYSIZE(constantBuffers), constantBuffers);
+                m_context->VSSetShader(get(m_meshVertexShader), nullptr, 0);
+                m_context->PSSetShader(get(m_meshPixelShader), nullptr, 0);
+                m_context->GSSetShader(nullptr, nullptr, 0);
+
+                const UINT strides[] = {meshData->stride};
+                const UINT offsets[] = {0};
+                ID3D11Buffer* const vertexBuffers[] = {meshData->vertexBuffer};
+                m_context->IASetVertexBuffers(0, ARRAYSIZE(vertexBuffers), vertexBuffers, strides, offsets);
+                m_context->IASetIndexBuffer(meshData->indexBuffer, DXGI_FORMAT_R16_UINT, 0);
+                m_context->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+                m_context->IASetInputLayout(get(m_meshInputLayout));
+
+                ModelConstantBuffer model;
+                const DirectX::XMMATRIX scaleMatrix = DirectX::XMMatrixScaling(scaling.x, scaling.y, scaling.z);
+                DirectX::XMStoreFloat4x4(&model.Model,
+                                         DirectX::XMMatrixTranspose(scaleMatrix * xr::math::LoadXrPose(pose)));
+                m_meshModelBuffer->uploadData(&model, sizeof(model));
+
+                m_context->DrawIndexedInstanced(meshData->numIndices, 1, 0, 0, 0);
+            }
+        }
+
         void copyTexture(IGraphicsTexture* from, IGraphicsTexture* to) override {
             TraceLocalActivity(local);
             TraceLoggingWriteStart(local, "D3D11Texture_Copy", TLPArg(from, "Source"), TLPArg(to, "Destination"));
@@ -477,11 +717,92 @@ namespace {
             return m_adapterLuid;
         }
 
+        // Initialize the resources needed for draw() and related calls.
+        void initializeMeshResources() {
+            {
+                ComPtr<ID3DBlob> vsBytes;
+                shader::CompileShader(MeshShaders, "vsMain", set(vsBytes), "vs_5_0");
+
+                CHECK_HRCMD(m_device->CreateVertexShader(
+                    vsBytes->GetBufferPointer(), vsBytes->GetBufferSize(), nullptr, set(m_meshVertexShader)));
+
+                SetDebugName(get(m_meshVertexShader), "SimpleMesh VS");
+
+                const D3D11_INPUT_ELEMENT_DESC vertexDesc[] = {
+                    {"POSITION",
+                     0,
+                     DXGI_FORMAT_R32G32B32_FLOAT,
+                     0,
+                     D3D11_APPEND_ALIGNED_ELEMENT,
+                     D3D11_INPUT_PER_VERTEX_DATA,
+                     0},
+                    {"COLOR",
+                     0,
+                     DXGI_FORMAT_R32G32B32_FLOAT,
+                     0,
+                     D3D11_APPEND_ALIGNED_ELEMENT,
+                     D3D11_INPUT_PER_VERTEX_DATA,
+                     0},
+                };
+
+                CHECK_HRCMD(m_device->CreateInputLayout(vertexDesc,
+                                                        ARRAYSIZE(vertexDesc),
+                                                        vsBytes->GetBufferPointer(),
+                                                        vsBytes->GetBufferSize(),
+                                                        set(m_meshInputLayout)));
+            }
+            {
+                ComPtr<ID3DBlob> errors;
+                ComPtr<ID3DBlob> psBytes;
+                HRESULT hr = D3DCompile(MeshShaders.data(),
+                                        MeshShaders.length(),
+                                        nullptr,
+                                        nullptr,
+                                        nullptr,
+                                        "psMain",
+                                        "ps_5_0",
+                                        D3DCOMPILE_ENABLE_STRICTNESS | D3DCOMPILE_WARNINGS_ARE_ERRORS,
+                                        0,
+                                        set(psBytes),
+                                        set(errors));
+                if (FAILED(hr)) {
+                    if (errors) {
+                        Log("%s\n", (char*)errors->GetBufferPointer());
+                    }
+                    CHECK_HRESULT(hr, "Failed to compile shader");
+                }
+                CHECK_HRCMD(m_device->CreatePixelShader(
+                    psBytes->GetBufferPointer(), psBytes->GetBufferSize(), nullptr, set(m_meshPixelShader)));
+
+                SetDebugName(get(m_meshPixelShader), "SimpleMesh PS");
+            }
+            {
+                D3D11_DEPTH_STENCIL_DESC desc;
+                ZeroMemory(&desc, sizeof(desc));
+                desc.DepthEnable = true;
+                desc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ALL;
+                desc.DepthFunc = D3D11_COMPARISON_LESS;
+                CHECK_HRCMD(m_device->CreateDepthStencilState(&desc, set(m_DepthNoStencilTest)));
+            }
+            {
+                InitializeeMarker(false);
+            }
+        }
+
         const ComPtr<ID3D11Device> m_device;
         LUID m_adapterLuid{};
 
         ComPtr<ID3D11Device5> m_deviceForFencesAndNtHandles;
         ComPtr<ID3D11DeviceContext> m_context;
+
+        ComPtr<ID3D11DepthStencilState> m_DepthNoStencilTest;
+        ComPtr<ID3D11VertexShader> m_meshVertexShader;
+        ComPtr<ID3D11PixelShader> m_meshPixelShader;
+        ComPtr<ID3D11InputLayout> m_meshInputLayout;
+
+        
+        std::shared_ptr<IShaderBuffer> m_meshViewProjectionBuffer;
+        std::shared_ptr<IShaderBuffer> m_meshModelBuffer;
     };
 
 } // namespace

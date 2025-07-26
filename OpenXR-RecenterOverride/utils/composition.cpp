@@ -819,9 +819,7 @@ namespace {
         std::shared_ptr<IGraphicsFence> m_fenceOnCompositionDevice;
         uint64_t m_fenceValue{0};
 
-#ifdef XR_USE_GRAPHICS_API_D3D12
         std::optional<bool> m_overrideShareable;
-#endif
 
         PFN_xrCreateSwapchain xrCreateSwapchain{nullptr};
     };

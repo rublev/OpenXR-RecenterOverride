@@ -7,7 +7,7 @@
 // Uncomment below the graphics frameworks used by the layer.
 
 #define XR_USE_GRAPHICS_API_D3D11
-#define XR_USE_GRAPHICS_API_D3D12
+// #define XR_USE_GRAPHICS_API_D3D12
 
 // Standard library.
 #include <algorithm>
@@ -23,6 +23,7 @@
 #include <string>
 #include <memory>
 #include <optional>
+#include <memory>
 #include <map>
 #include <set>
 
@@ -53,6 +54,7 @@ using Microsoft::WRL::ComPtr;
 #ifdef XR_USE_GRAPHICS_API_D3D12
 #include <d3d12.h>
 #endif
+#include <d3dcompiler.h>
 
 // OpenXR + Windows-specific definitions.
 #define XR_NO_PROTOTYPES
@@ -83,3 +85,15 @@ using Microsoft::WRL::ComPtr;
 #include <utils/inputs.h>
 #include <utils/outputs.h>
 #include <utils/state.h>
+
+// Helpers for ComPtr manipulation.
+
+template <typename T>
+inline T* get(const ComPtr<T>& object) {
+    return object.Get();
+}
+
+template <typename T>
+inline T** set(ComPtr<T>& object) {
+    return object.ReleaseAndGetAddressOf();
+}

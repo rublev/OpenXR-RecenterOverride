@@ -29,7 +29,7 @@ namespace openxr_api_layer::utils::state {
     struct SharedState {
         bool m_OverrideActive{false};
         CurrentAction m_Action{CurrentAction::None};
-        bool m_OverlayEnabled{true};
+        bool m_OverlayEnabled{true}; // TODO: add config key
         bool m_OverlayActive{false};
         OverridePosition m_Target;
         XrSpace m_ViewSpace{XR_NULL_HANDLE};
